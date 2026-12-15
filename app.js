@@ -484,10 +484,43 @@ function buildStyleNote(outfit, weather, occasion) {
   const tempStr = formatTemp(weather.tempF);
   const condText = (WEATHER_CONDS[weather.condition] || WEATHER_CONDS.cloudy).label.toLowerCase();
   const cName = it => ((COLOR_MAP[it.color] || {}).name || it.color).toLowerCase();
+  const COLOR_SYNONYMS = {
+    black: ['black', 'obsidian', 'onyx', 'noir'],
+    charcoal: ['charcoal', 'graphite', 'anthracite'],
+    gray: ['gray', 'grey', 'flannel', 'heather', 'silver'],
+    white: ['white', 'optic', 'ivory', 'chalk'],
+    cream: ['cream', 'ecru', 'off-white', 'oat', 'oatmeal', 'bone'],
+    stone: ['stone', 'beige', 'khaki', 'putty', 'taupe'],
+    tan: ['tan', 'sand', 'khaki', 'fawn', 'buff'],
+    camel: ['camel', 'cognac', 'caramel', 'tobacco'],
+    brown: ['brown', 'espresso', 'chocolate', 'walnut', 'chestnut', 'mocha'],
+    navy: ['navy', 'midnight', 'marine'],
+    denim: ['denim', 'indigo', 'selvedge', 'blue'],
+    slate: ['slate', 'blue', 'steel'],
+    olive: ['olive', 'drab', 'sage', 'moss', 'army', 'khaki'],
+    forest: ['forest', 'green', 'british', 'hunter', 'pine'],
+    burgundy: ['burgundy', 'oxblood', 'maroon', 'wine', 'bordeaux'],
+    terracotta: ['terracotta', 'sienna', 'rust', 'clay', 'burnt']
+  };
+  const describeItem = it => {
+    const lowerName = (it.name || '').toLowerCase();
+    const colLabel = cName(it);
+    const tokens = new Set([
+      it.color,
+      ...colLabel.split(/\s+/),
+      ...(COLOR_SYNONYMS[it.color] || [])
+    ]);
+    for (const tok of tokens) {
+      if (tok && new RegExp(`\\b${tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(lowerName)) {
+        return lowerName;
+      }
+    }
+    return `${colLabel} ${lowerName}`;
+  };
   const parts = [];
 
   if (layer && top && bottom) {
-    parts.push(`The ${cName(layer)} ${layer.name.toLowerCase()} anchors ${cName(top)} and ${cName(bottom)} with deliberate proportion and quiet contrast.`);
+    parts.push(`The ${describeItem(layer)} anchors ${cName(top)} and ${cName(bottom)} with deliberate proportion and quiet contrast.`);
   } else if (top && bottom) {
     parts.push(`A disciplined ${cName(top)} over ${cName(bottom)} silhouette—effortless, tailored, and free of visual noise.`);
   }
@@ -540,7 +573,7 @@ function swapSingleSlot(outfit, slot, occasion, weather, items, wearLog) {
   if (outfit.locked[slot]) return outfit;
   const current = outfit.slots[slot];
   const pool = items.filter(i => i.category === slot && (!current || i.id !== current.id));
-  if (!pool.length) { showToast(`Add more ${slot}s in Closet to swap`); return outfit; }
+  if (!pool.length) { showToast(`Add more ${slot}s in Wardrobe to swap`); return outfit; }
   const picked = weightedPick(pool.map(candidate => ({
     item: candidate,
     score: scoreCandidate(candidate, { outfit, weather, occasion, wornRecent: recentlyWornSet(wearLog), usedInOtherLooks: null, archetypeBias: outfit.bias })
@@ -662,6 +695,12 @@ function renderMasthead() {
   document.getElementById('issueDateLabel').textContent = d.toLocaleDateString('en-US', {
     weekday: 'long', month: 'short', day: 'numeric', year: 'numeric'
   });
+  const shortDateEl = document.getElementById('issueDateShort');
+  if (shortDateEl) {
+    shortDateEl.textContent = d.toLocaleDateString('en-US', {
+      month: 'short', day: 'numeric'
+    }).toUpperCase();
+  }
   document.getElementById('weatherTempLabel').textContent = formatTemp(state.weather.tempF);
   document.getElementById('weatherCondShort').textContent = `· ${(WEATHER_CONDS[state.weather.condition] || WEATHER_CONDS.cloudy).short}`;
   document.getElementById('manualFlagDot').style.display = state.weather.isManual ? 'inline-block' : 'none';
@@ -671,22 +710,9 @@ function renderMasthead() {
   document.getElementById('syncPillLabel').textContent = signedIn ? 'Synced' : 'Refresh';
 }
 
-function isWeekendToday() {
-  const day = new Date().getDay();
-  return day === 0 || day === 6;
-}
-
 function renderToday() {
-  const weekendAllowed = isWeekendToday();
-  if (!weekendAllowed && state.occasion === 'weekend') {
-    state.occasion = 'everyday';
-    generateAllThreeLooks(false);
-  }
-
   document.querySelectorAll('#occasionTabs .occasion-tab').forEach(btn => {
-    if (btn.dataset.occasion === 'weekend') {
-      btn.style.display = weekendAllowed ? '' : 'none';
-    }
+    btn.style.display = '';
     btn.classList.toggle('active', btn.dataset.occasion === state.occasion);
   });
 
@@ -698,7 +724,7 @@ function renderToday() {
     return `
       <button class="look-option ${idx === state.activeLookIdx ? 'active' : ''}" data-look-idx="${idx}">
         <div class="look-option-num">
-          <span>NO. 0${idx + 1}</span>
+          <span><span class="look-no-prefix">NO. </span>0${idx + 1}</span>
         </div>
         <div class="look-option-name">${escapeHtml(look.title)}</div>
         <div class="look-option-swatches">
@@ -718,7 +744,7 @@ function renderToday() {
   const look = state.looks[state.activeLookIdx];
   const spread = document.getElementById('editorialSpread');
   if (!look) {
-    spread.innerHTML = `<div class="empty-state">Add garments in the Archive tab to compose daily looks.</div>`;
+    spread.innerHTML = `<div class="empty-state">Add garments in the Wardrobe tab to compose daily looks.</div>`;
     return;
   }
 
@@ -737,6 +763,9 @@ function renderToday() {
     </svg>
   `;
 
+  const lockSvgLocked = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
+  const lockSvgUnlocked = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>`;
+
   const tiersHtml = slotOrder.map(slot => {
     const it = look.slots[slot];
     if (!it) return '';
@@ -747,20 +776,28 @@ function renderToday() {
     return `
       <div class="mannequin-tier tier-${slot} ${isLocked ? 'is-locked' : ''}" data-slot-row="${slot}">
         <button class="rail-btn ${isLocked ? 'locked' : ''}" data-action="lock" data-slot="${slot}" aria-label="${isLocked ? 'Unlock' : 'Lock'} ${slot}" title="${isLocked ? 'Unlock garment' : 'Lock garment'}">
-          ${isLocked
-            ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`
-            : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>`
-          }
+          ${isLocked ? lockSvgLocked : lockSvgUnlocked}
+        </button>
+
+        <button class="tile-lock-btn ${isLocked ? 'locked' : ''}" data-action="lock" data-slot="${slot}" aria-label="${isLocked ? 'Unlock' : 'Lock'} ${slot}">
+          <span class="tile-lock-pill">${isLocked ? lockSvgLocked : lockSvgUnlocked}</span>
         </button>
 
         <div class="mannequin-center">
-          <div class="garment-frame" data-inspect-id="${it.id}" title="${escapeHtml(it.name)}">
+          <div class="garment-frame" data-slot="${slot}" data-inspect-id="${it.id}" title="${escapeHtml(it.name)}">
             ${renderItemVisual(it)}
           </div>
           <div class="garment-tag">
             <span class="swatch-dot" style="background:${colObj.hex};"></span>
             <strong>${escapeHtml(it.name)}</strong>
           </div>
+          <button type="button" class="tile-caption" data-caption-id="${it.id}">
+            <span class="tile-slot-label">${slotLabels[slot]}</span>
+            <span class="tile-caption-row">
+              <span class="swatch-dot" style="background:${colObj.hex};"></span>
+              <span class="tile-item-name">${escapeHtml(it.name)}</span>
+            </span>
+          </button>
         </div>
 
         <button class="rail-btn swap-btn" data-action="swap" data-slot="${slot}" ${canSwap ? '' : 'disabled'} aria-label="Swap ${slot}" title="Smart pseudo-random swap">
@@ -771,6 +808,7 @@ function renderToday() {
   }).join('');
 
   const activeItems = slotOrder.map(s => look.slots[s]).filter(Boolean);
+  const hasRealPhotos = activeItems.some(it => Boolean(it.image));
   const colorStoryHtml = activeItems.map(it => {
     const c = COLOR_MAP[it.color] || COLOR_PALETTE[0];
     return `
@@ -805,13 +843,13 @@ function renderToday() {
         <span class="plate-crop tl"></span><span class="plate-crop tr"></span>
         <span class="plate-crop bl"></span><span class="plate-crop br"></span>
         <span class="plate-meta-tr">${formatTemp(state.weather.tempF)} · ${(WEATHER_CONDS[state.weather.condition] || WEATHER_CONDS.cloudy).short}</span>
-        <div class="mannequin-silhouette">${silhouetteSvg}</div>
-        <div class="mannequin-stack">${tiersHtml}</div>
+        ${hasRealPhotos ? '' : `<div class="mannequin-silhouette">${silhouetteSvg}</div>`}
+        <div class="mannequin-stack ${hasLayer ? '' : 'no-layer'}">${tiersHtml}</div>
         <div class="studio-shadow"></div>
       </div>
 
       <div class="edit-column">
-        <div>
+        <div class="edit-body">
           <div class="edit-header">
             <div class="edit-kicker">
               <span>THE DAILY EDIT · LOOK 0${state.activeLookIdx + 1}</span>
@@ -819,11 +857,11 @@ function renderToday() {
             <h2 class="edit-headline">${escapeHtml(look.title)}</h2>
           </div>
 
-          <blockquote class="edit-pullquote">${linkifyItemMentions(look.note, activeItems)}</blockquote>
+          <blockquote class="edit-pullquote">${escapeHtml(look.note)}</blockquote>
 
           <div class="edit-toggles">
-            <button class="hairline-chip" id="toggleLayerChip">${hasLayer ? '− Remove Outerwear' : '+ Add Outerwear'}</button>
-            <button class="hairline-chip" id="toggleAccChip">${hasAcc ? '− Remove Accessory' : '+ Add Accessory'}</button>
+            <button class="hairline-chip ${hasLayer ? 'active' : ''}" id="toggleLayerChip">${hasLayer ? '− Outerwear' : '+ Outerwear'}</button>
+            <button class="hairline-chip ${hasAcc ? 'active' : ''}" id="toggleAccChip">${hasAcc ? '− Accessory' : '+ Accessory'}</button>
           </div>
 
           <div class="color-story">
@@ -842,34 +880,45 @@ function renderToday() {
         <div class="edit-actions">
           <button class="btn btn-primary" id="shuffleUnlockedBtn">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/><path d="m18 14 4 4-4 4"/></svg>
-            ${lockedCount > 0 ? 'Shuffle Unlocked' : 'Shuffle Look'}
+            <span class="btn-label-short">Shuffle</span>
+            <span class="btn-label-full">${lockedCount > 0 ? 'Shuffle Unlocked' : 'Shuffle Look'}</span>
           </button>
           <button class="btn btn-secondary" id="saveLookBtn">Save</button>
-          <button class="btn btn-outline" id="woreThisBtn">Wore It</button>
+          <button class="btn btn-outline" id="woreThisBtn">Wear Today</button>
         </div>
       </div>
     </div>
   `;
 
   spread.querySelectorAll('[data-action="lock"]').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
       look.locked[btn.dataset.slot] = !look.locked[btn.dataset.slot];
       renderToday();
     });
   });
 
+  const triggerSlotSwap = (slot) => {
+    if (look.locked[slot]) {
+      showToast('Piece locked — tap lock to unlock');
+      return;
+    }
+    swapSingleSlot(look, slot, state.occasion, state.weather, state.items, state.wearLog);
+    renderToday();
+    const row = document.querySelector(`[data-slot-row="${slot}"]`);
+    if (row) { row.classList.remove('swapping'); void row.offsetWidth; row.classList.add('swapping'); }
+  };
+
   spread.querySelectorAll('[data-action="swap"]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const slot = btn.dataset.slot;
-      swapSingleSlot(look, slot, state.occasion, state.weather, state.items, state.wearLog);
-      renderToday();
-      const row = document.querySelector(`[data-slot-row="${slot}"]`);
-      if (row) { row.classList.remove('swapping'); void row.offsetWidth; row.classList.add('swapping'); }
-    });
+    btn.addEventListener('click', () => triggerSlotSwap(btn.dataset.slot));
   });
 
   spread.querySelectorAll('[data-credit-id]').forEach(el => {
     el.addEventListener('click', () => openEditItemSheet(el.dataset.creditId));
+  });
+
+  spread.querySelectorAll('[data-caption-id]').forEach(el => {
+    el.addEventListener('click', () => openEditItemSheet(el.dataset.captionId));
   });
 
   spread.querySelectorAll('[data-jump-item]').forEach(btn => {
@@ -877,7 +926,13 @@ function renderToday() {
   });
 
   spread.querySelectorAll('[data-inspect-id]').forEach(el => {
-    el.addEventListener('click', () => openEditItemSheet(el.dataset.inspectId));
+    el.addEventListener('click', () => {
+      if (window.matchMedia('(max-width: 759px)').matches) {
+        triggerSlotSwap(el.dataset.slot);
+      } else {
+        openEditItemSheet(el.dataset.inspectId);
+      }
+    });
   });
 
   document.getElementById('toggleLayerChip').addEventListener('click', () => {
@@ -907,7 +962,7 @@ function renderToday() {
     state.savedLooks.unshift(snapshot);
     await DB.set('savedLooks', state.savedLooks);
     SUPA.upsertSavedLook(snapshot).catch(() => {});
-    showToast('Saved to Archive');
+    showToast('Saved');
     renderSaved();
   });
 
@@ -1074,18 +1129,18 @@ function renderCloset() {
   const grid = document.getElementById('closetGrid');
 
   if (!filtered.length) {
-    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">No pieces in this section yet. Tap <strong>+ Add Photos</strong> to import from your Pixel or iPad.</div>`;
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">No pieces in this section yet. Tap <strong>+ Add</strong> to import from your Pixel or iPad.</div>`;
     return;
   }
 
   const catNames = { top: 'Top', bottom: 'Bottom', layer: 'Outerwear', shoes: 'Shoes', accessory: 'Accessory' };
-  grid.innerHTML = filtered.map((item, idx) => {
+  const showCatBadge = state.closetFilter === 'all';
+  grid.innerHTML = filtered.map((item) => {
     const col = COLOR_MAP[item.color] || COLOR_PALETTE[0];
     return `
       <div class="archive-card" data-item-id="${item.id}">
         <div class="archive-img">
-          <span class="archive-num">#${String(idx + 1).padStart(2, '0')}</span>
-          <span class="archive-cat">${catNames[item.category] || item.category}</span>
+          ${showCatBadge ? `<span class="archive-cat">${catNames[item.category] || item.category}</span>` : ''}
           ${renderItemVisual(item)}
         </div>
         <div class="archive-body">
@@ -1111,7 +1166,7 @@ function renderSaved() {
   const byId = Object.fromEntries(state.items.map(i => [i.id, i]));
 
   if (!state.savedLooks.length) {
-    savedEl.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">No archived looks yet. Tap <strong>Save</strong> on any look in Today.</div>`;
+    savedEl.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">No saved looks yet. Tap <strong>Save</strong> on any look in Today.</div>`;
   } else {
     savedEl.innerHTML = state.savedLooks.map(s => {
       const pieces = (s.itemIds || []).map(id => byId[id]).filter(Boolean);
@@ -1120,7 +1175,7 @@ function renderSaved() {
           <div class="saved-plate-head">
             <div>
               <div class="saved-plate-title">${escapeHtml(s.title)}</div>
-              <div style="font-size:10.5px;letter-spacing:0.08em;text-transform:uppercase;color:var(--ink-muted);margin-top:2px;">${escapeHtml(s.weatherLabel || '')}</div>
+              <div style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--ink-muted);margin-top:2px;">${escapeHtml(s.weatherLabel || '')}</div>
             </div>
             <div style="display:flex;gap:6px;">
               <button class="hairline-chip" data-load-saved="${s.id}">Load</button>
@@ -1166,7 +1221,7 @@ function renderSaved() {
 
   const logEl = document.getElementById('wearLogList');
   if (!state.wearLog.length) {
-    logEl.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">Tap <strong>Wore It</strong> on an outfit to record it here.</div>`;
+    logEl.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">Tap <strong>Wear Today</strong> on an outfit to record it here.</div>`;
   } else {
     logEl.innerHTML = state.wearLog.slice(0, 8).map(e => {
       const dateStr = new Date(e.ts).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
@@ -1177,9 +1232,9 @@ function renderSaved() {
         .join(' · ');
       return `
         <div class="saved-plate" style="padding:11px 14px;">
-          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:12px;margin-bottom:4px;">
             <strong style="font-family:var(--serif);font-size:15px;">${escapeHtml(e.title)}</strong>
-            <span style="font-family:var(--mono);font-size:10px;color:var(--ink-muted);">${dateStr}</span>
+            <span style="font-family:var(--mono);font-size:11px;color:var(--ink-muted);">${dateStr}</span>
           </div>
           <div style="font-size:12px;color:var(--ink-soft);">${linkedNames || 'Logged outfit'}</div>
         </div>
@@ -1207,28 +1262,28 @@ function renderUploadQueue() {
           <input type="text" class="text-input q-name" value="${escapeHtml(item.name)}" placeholder="Garment title" style="padding:7px 10px;font-size:13px;margin-bottom:7px;" />
           <div class="chip-row">
             ${['top', 'bottom', 'layer', 'shoes', 'accessory'].map(cat => `
-              <button class="tag-chip q-cat ${item.category === cat ? 'selected' : ''}" data-val="${cat}" style="padding:4px 8px;font-size:10px;">${cat}</button>
+              <button class="tag-chip q-cat ${item.category === cat ? 'selected' : ''}" data-val="${cat}">${cat}</button>
             `).join('')}
           </div>
         </div>
       </div>
       <div class="field-group" style="margin-bottom:8px;">
-        <span class="field-label">Weight & Weather</span>
+        <span class="field-label">Weight &amp; Weather</span>
         <div class="chip-row">
-          ${['light', 'mid', 'heavy'].map(w => `<button class="tag-chip q-warmth ${item.warmth === w ? 'selected' : ''}" data-val="${w}" style="padding:4px 8px;font-size:10px;">${w}</button>`).join('')}
-          <button class="tag-chip q-rain ${item.rainSafe ? 'selected' : ''}" style="padding:4px 8px;font-size:10px;">Rain-Safe</button>
+          ${['light', 'mid', 'heavy'].map(w => `<button class="tag-chip q-warmth ${item.warmth === w ? 'selected' : ''}" data-val="${w}">${w}</button>`).join('')}
+          <button class="tag-chip q-rain ${item.rainSafe ? 'selected' : ''}">Rain-Safe</button>
         </div>
       </div>
       <div class="field-group" style="margin-bottom:8px;">
-        <span class="field-label">Register</span>
+        <span class="field-label">Style</span>
         <div class="chip-row">
-          ${[[1,'Casual'], [2,'Smart Casual'], [3,'Sharp']].map(([f, lbl]) => `<button class="tag-chip q-formality ${item.formality === f ? 'selected' : ''}" data-val="${f}" style="padding:4px 8px;font-size:10px;">${lbl}</button>`).join('')}
+          ${[[1,'Casual'], [2,'Smart Casual'], [3,'Sharp']].map(([f, lbl]) => `<button class="tag-chip q-formality ${item.formality === f ? 'selected' : ''}" data-val="${f}">${lbl}</button>`).join('')}
         </div>
       </div>
       <div>
         <span class="field-label">Detected Tone</span>
         <div class="chip-row">
-          ${COLOR_PALETTE.map(c => `<button class="color-chip q-color ${item.color === c.id ? 'selected' : ''}" data-val="${c.id}" style="padding:3px 7px;font-size:10.5px;"><span class="swatch-dot" style="background:${c.hex};"></span>${c.name}</button>`).join('')}
+          ${COLOR_PALETTE.map(c => `<button class="color-chip q-color ${item.color === c.id ? 'selected' : ''}" data-val="${c.id}"><span class="swatch-dot" style="background:${c.hex};"></span>${c.name}</button>`).join('')}
         </div>
       </div>
     </div>
@@ -1271,7 +1326,7 @@ function openEditItemSheet(itemId) {
       </div>
     </div>
     <div class="field-group">
-      <span class="field-label">Register</span>
+      <span class="field-label">Style</span>
       <div class="chip-row" id="editFormalityChips">
         ${[[1,'Casual'], [2,'Smart Casual'], [3,'Sharp']].map(([f, lbl]) => `<button class="tag-chip ${item.formality === f ? 'selected' : ''}" data-val="${f}">${lbl}</button>`).join('')}
       </div>
@@ -1282,7 +1337,7 @@ function openEditItemSheet(itemId) {
         ${COLOR_PALETTE.map(c => `<button class="color-chip ${item.color === c.id ? 'selected' : ''}" data-val="${c.id}"><span class="swatch-dot" style="background:${c.hex};"></span>${c.name}</button>`).join('')}
       </div>
     </div>
-    <div style="display:flex;gap:8px;margin-top:16px;">
+    <div class="sheet-footer">
       <button class="btn btn-danger" id="deleteItemBtn">Remove</button>
       <button class="btn btn-primary" id="saveEditItemBtn">Save Changes</button>
     </div>
@@ -1336,12 +1391,14 @@ function openEditItemSheet(itemId) {
 }
 
 function renderSyncSheet() {
-  const cfg = SUPA.getConfig();
   const signedIn = SUPA.isSignedIn();
   const realCount = state.items.filter(i => !i.isDemo).length;
+  const hasDemo = state.items.some(i => i.isDemo);
+  document.getElementById('clearDemoBtn').style.display = hasDemo ? 'inline-flex' : 'none';
+  document.getElementById('restoreDemoBtn').style.display = !hasDemo ? 'inline-flex' : 'none';
   document.getElementById('syncStatusBox').innerHTML = signedIn
-    ? `<strong style="color:var(--sage);">● Connected · Vercel Blob (${escapeHtml(cfg.user.email)})</strong><br/><span style="color:var(--ink-muted);font-size:12px;">${realCount} wardrobe pieces synced automatically between your Pixel 10 Pro and iPad.</span>`
-    : `<strong style="color:var(--ink-muted);">● Offline / Local Mode</strong><br/><span style="color:var(--ink-muted);font-size:12px;">Changes are stored locally on this device until connected to Vercel Blob.</span>`;
+    ? `<strong style="color:var(--sage);">● Synced · ${realCount} piece${realCount === 1 ? '' : 's'}</strong><br/><span style="color:var(--ink-muted);font-size:12px;">Your wardrobe stays synced automatically across your Pixel and iPad.</span>`
+    : `<strong style="color:var(--ink-muted);">● Offline / Local Mode</strong><br/><span style="color:var(--ink-muted);font-size:12px;">Changes are stored locally on this device until connected.</span>`;
 }
 
 async function syncFromCloud() {
@@ -1413,7 +1470,7 @@ function wireEvents() {
     document.getElementById('uploadSheetBackdrop').classList.remove('open');
 
     if (SUPA.isSignedIn()) {
-      showToast(`Uploading ${batch.length} photo${batch.length > 1 ? 's' : ''} to Supabase…`);
+      showToast(batch.length > 1 ? `Uploading ${batch.length} photos…` : 'Uploading photo…');
       for (let i = 0; i < batch.length; i++) {
         try { batch[i] = await SUPA.uploadPhotoIfNeeded(batch[i]); } catch {}
       }
@@ -1451,7 +1508,7 @@ function wireEvents() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url; a.download = `atelier-archive-${new Date().toISOString().slice(0, 10)}.json`; a.click();
     URL.revokeObjectURL(url);
-    showToast('Archive exported');
+    showToast('Wardrobe exported');
   });
 
   const jsonInput = document.getElementById('jsonFileInput');
@@ -1470,9 +1527,32 @@ function wireEvents() {
       generateAllThreeLooks(false);
       renderCloset(); renderToday(); renderSaved();
       showToast(`Imported ${imported.length} pieces`);
-    } catch { showToast('Invalid JSON archive'); }
+    } catch { showToast('Invalid JSON file'); }
     jsonInput.value = '';
   });
+
+  // Swipe between Look 01 <-> 02 <-> 03 on Today spread
+  const spreadEl = document.getElementById('editorialSpread');
+  let touchStartX = 0, touchStartY = 0;
+  spreadEl.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+  spreadEl.addEventListener('touchend', (e) => {
+    if (!e.changedTouches.length || state.looks.length < 2) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      if (dx < 0 && state.activeLookIdx < state.looks.length - 1) {
+        state.activeLookIdx++;
+        renderToday();
+      } else if (dx > 0 && state.activeLookIdx > 0) {
+        state.activeLookIdx--;
+        renderToday();
+      }
+    }
+  }, { passive: true });
 
   // Sync sheet
   const syncSheet = document.getElementById('syncSheetBackdrop');
