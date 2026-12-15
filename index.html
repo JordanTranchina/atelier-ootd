@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FAF8F4" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="ATELIER" />
+  <meta name="description" content="GQ-inspired daily menswear OOTD stylist and capsule wardrobe for Pixel and iPad, synced with Supabase." />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <title>ATELIER — Daily Menswear Edit</title>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- GQ Editorial Masthead -->
+    <header class="masthead">
+      <div class="issue-meta-bar">
+        <span class="issue-vol">VOL. 01 · THE CAPSULE ISSUE</span>
+        <span id="issueDateLabel">TODAY</span>
+      </div>
+      <div class="masthead-main">
+        <div class="brand-lockup">
+          <h1 class="brand-title">ATELIER</h1>
+          <span class="brand-edition">Daily Menswear Edit</span>
+        </div>
+        <div class="masthead-controls">
+          <button class="telemetry-btn" id="syncPillBtn" aria-label="Supabase Cloud Sync">
+            <span class="sync-dot" id="syncDot"></span>
+            <span id="syncPillLabel">Sync</span>
+          </button>
+          <button class="telemetry-btn" id="weatherPillBtn" aria-label="Weather forecast">
+            <span class="weather-temp-val" id="weatherTempLabel">58°F</span>
+            <span class="weather-cond-short" id="weatherCondShort">· Cloudy</span>
+            <span class="manual-flag" id="manualFlagDot" style="display:none;" title="Manual forecast"></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- iPad Top Section Navigation -->
+    <nav class="tablet-nav" aria-label="Primary sections">
+      <button class="tablet-nav-btn active" data-tab="today">Today’s Edit</button>
+      <button class="tablet-nav-btn" data-tab="closet">Wardrobe Archive</button>
+      <button class="tablet-nav-btn" data-tab="saved">Saved &amp; Ledger</button>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-view">
+      <!-- TODAY'S EDIT -->
+      <section class="view-section active" id="view-today">
+        <div class="occasion-bar">
+          <div class="occasion-tabs" id="occasionTabs" role="tablist" aria-label="Occasion">
+            <button class="occasion-tab active" data-occasion="everyday">Everyday</button>
+            <button class="occasion-tab" data-occasion="work">Work</button>
+            <button class="occasion-tab" data-occasion="weekend">Weekend</button>
+            <button class="occasion-tab" data-occasion="nightout">Night Out</button>
+          </div>
+        </div>
+
+        <div class="look-selector" id="lookSelector"></div>
+
+        <article class="editorial-spread" id="editorialSpread"></article>
+
+        <div class="editorial-notice" id="demoBanner" style="display:none;">
+          <span>Viewing curated starter capsule. Upload your downloaded wardrobe photos to replace them.</span>
+          <button class="btn btn-primary" style="flex:0;padding:8px 12px;" id="bannerUploadBtn">+ Upload</button>
+        </div>
+      </section>
+
+      <!-- WARDROBE ARCHIVE -->
+      <section class="view-section" id="view-closet">
+        <div class="section-head">
+          <h2 class="section-title">Wardrobe Archive</h2>
+          <button class="btn btn-primary" style="flex:0;padding:8px 14px;" id="closetAddBtn">+ Add Photos</button>
+        </div>
+
+        <div class="occasion-bar">
+          <div class="occasion-tabs" id="closetCategoryTabs">
+            <button class="occasion-tab active" data-cat="all">All</button>
+            <button class="occasion-tab" data-cat="top">Tops</button>
+            <button class="occasion-tab" data-cat="bottom">Bottoms</button>
+            <button class="occasion-tab" data-cat="layer">Layers</button>
+            <button class="occasion-tab" data-cat="shoes">Footwear</button>
+            <button class="occasion-tab" data-cat="accessory">Accessories</button>
+          </div>
+        </div>
+
+        <div class="closet-toolbar">
+          <button class="hairline-chip" id="exportJsonBtn">Export JSON</button>
+          <button class="hairline-chip" id="importJsonBtn">Import JSON</button>
+          <button class="hairline-chip" id="clearDemoBtn" style="color:var(--oxblood);border-color:rgba(158,42,34,0.4);display:none;">Clear Starter Pieces</button>
+          <button class="hairline-chip" id="restoreDemoBtn" style="display:none;">Restore Starter</button>
+        </div>
+
+        <div class="closet-grid" id="closetGrid"></div>
+      </section>
+
+      <!-- SAVED & WEAR LEDGER -->
+      <section class="view-section" id="view-saved">
+        <div class="section-head">
+          <h2 class="section-title">Saved Lookbook</h2>
+        </div>
+        <div class="saved-grid" id="savedList"></div>
+
+        <div class="section-head" style="margin-top:10px;">
+          <h2 class="section-title" style="font-size:20px;">Wear Ledger</h2>
+        </div>
+        <div class="saved-grid" id="wearLogList"></div>
+      </section>
+    </main>
+
+    <!-- Phone Bottom Navigation (Pixel 10 Pro) -->
+    <nav class="bottom-nav" aria-label="Mobile navigation">
+      <button class="nav-btn active" data-tab="today">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <span>Edit</span>
+      </button>
+      <button class="nav-btn" data-tab="closet">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7l7 4.5a1.5 1.5 0 0 1-.82 2.75H4.82A1.5 1.5 0 0 1 4 11.5L11 7V5.73A2 2 0 0 1 12 2Z"/><path d="M5 14.5v5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-5"/></svg>
+        <span>Archive</span>
+      </button>
+      <button class="nav-btn" data-tab="saved">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z"/></svg>
+        <span>Saved</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- File Inputs -->
+  <input type="file" id="photoFileInput" accept="image/*" multiple style="display:none;" />
+  <input type="file" id="jsonFileInput" accept="application/json,.json" style="display:none;" />
+
+  <!-- Supabase Sync Sheet -->
+  <div class="sheet-backdrop" id="syncSheetBackdrop">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3 class="sheet-title">Supabase Cloud Sync</h3>
+        <button class="close-btn" id="closeSyncSheet" aria-label="Close">✕</button>
+      </div>
+      <div class="sync-status-box" id="syncStatusBox"></div>
+      <div class="field-group">
+        <label class="field-label" for="sbUrlInput">Supabase Project URL</label>
+        <input type="url" class="text-input" id="sbUrlInput" placeholder="https://xxxx.supabase.co" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="sbKeyInput">Supabase Anon Public Key</label>
+        <input type="password" class="text-input" id="sbKeyInput" placeholder="eyJhbGciOi..." />
+      </div>
+      <div id="syncAuthSection">
+        <div class="field-group">
+          <label class="field-label" for="sbEmailInput">Email</label>
+          <input type="email" class="text-input" id="sbEmailInput" placeholder="you@example.com" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="sbPassInput">Password (blank for Magic Link)</label>
+          <input type="password" class="text-input" id="sbPassInput" placeholder="••••••••" />
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-primary" id="sbSignInBtn">Sign In</button>
+          <button class="btn btn-secondary" id="sbSignUpBtn">Register</button>
+          <button class="btn btn-outline" id="sbMagicLinkBtn" style="flex:1 1 100%;">Send Magic Link</button>
+        </div>
+      </div>
+      <div id="syncSignedInSection" style="display:none;">
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-primary" id="sbSyncNowBtn">Sync Now</button>
+          <button class="btn btn-danger" id="sbSignOutBtn">Sign Out</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Weather Forecast Sheet -->
+  <div class="sheet-backdrop" id="weatherSheetBackdrop">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3 class="sheet-title">Weather &amp; Forecast</h3>
+        <button class="close-btn" id="closeWeatherSheet" aria-label="Close">✕</button>
+      </div>
+      <div class="field-group" style="display:flex;gap:8px;">
+        <button class="btn btn-primary" style="flex:1;" id="useGpsBtn">Use Live GPS</button>
+        <button class="btn btn-outline" style="flex:0;" id="toggleUnitBtn">°F / °C</button>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="citySearchInput">Search City (Open-Meteo)</label>
+        <div style="display:flex;gap:6px;">
+          <input type="text" class="text-input" id="citySearchInput" placeholder="New York, Milan, Tokyo, San Francisco" />
+          <button class="btn btn-secondary" style="flex:0;" id="citySearchBtn">Go</button>
+        </div>
+        <div class="search-results" id="citySearchResults" style="display:none;"></div>
+      </div>
+      <hr style="border:none;border-top:1px solid var(--rule);margin:16px 0;" />
+      <div class="field-group">
+        <label class="field-label">Manual Forecast Override</label>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <span style="font-size:12px;color:var(--ink-soft);">Temperature</span>
+          <strong id="manualTempReadout" style="font-family:var(--mono);">58°F</strong>
+        </div>
+        <input type="range" min="25" max="98" value="58" class="range-slider" id="manualTempSlider" />
+      </div>
+      <div class="field-group">
+        <label class="field-label">Condition</label>
+        <div class="chip-row" id="manualConditionChips">
+          <button class="tag-chip" data-cond="clear">Clear</button>
+          <button class="tag-chip selected" data-cond="cloudy">Cloudy</button>
+          <button class="tag-chip" data-cond="rain">Rain</button>
+          <button class="tag-chip" data-cond="windy">Windy</button>
+          <button class="tag-chip" data-cond="cold">Freezing</button>
+        </div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;margin-top:8px;" id="applyManualWeatherBtn">Apply Forecast &amp; Restyle</button>
+    </div>
+  </div>
+
+  <!-- Bulk Upload Sheet -->
+  <div class="sheet-backdrop" id="uploadSheetBackdrop">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3 class="sheet-title" id="uploadSheetTitle">Catalog Pieces</h3>
+        <button class="close-btn" id="closeUploadSheet" aria-label="Close">✕</button>
+      </div>
+      <p style="margin:0 0 12px;font-size:12px;color:var(--ink-muted);">Dominant tone is extracted automatically. Tap chips to tag category, weight, and register.</p>
+      <div id="uploadQueueContainer"></div>
+      <div style="display:flex;gap:8px;position:sticky;bottom:0;background:var(--paper);padding-top:10px;border-top:1px solid var(--rule);">
+        <button class="btn btn-secondary" id="addMorePhotosBtn">+ More</button>
+        <button class="btn btn-primary" id="saveUploadQueueBtn">Save to Archive</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Piece Sheet -->
+  <div class="sheet-backdrop" id="editItemSheetBackdrop">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3 class="sheet-title">Edit Garment</h3>
+        <button class="close-btn" id="closeEditSheet" aria-label="Close">✕</button>
+      </div>
+      <div id="editItemBody"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
