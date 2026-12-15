@@ -694,6 +694,7 @@ const state = {
   occasion: 'everyday',
   activeLookIdx: 0,
   closetFilter: 'all',
+  closetSubFilter: 'all',
   showGaps: false,
   unit: 'F',
   weather: { tempF: 58, condition: 'cloudy', city: 'New York', isManual: false },
@@ -1208,6 +1209,34 @@ function renderNextAdditions() {
   });
 }
 
+const SUBCAT_LABELS = {
+  tee: 'Tees', polo: 'Polos', oxford: 'Shirts', knit: 'Sweaters', henley: 'Henleys',
+  shorts: 'Shorts', chinos: 'Chinos', trousers: 'Trousers', denim: 'Jeans', joggers: 'Joggers',
+  bomber: 'Jackets', blazer: 'Blazers', overshirt: 'Overshirts', trench: 'Coats',
+  sneaker: 'Sneakers', boot: 'Boots', loafer: 'Loafers', derby: 'Derbies',
+  sunglasses: 'Eyewear', watch: 'Watches', cap: 'Hats', other: 'Other'
+};
+
+function getItemSubcat(item) {
+  const n = (item.name || '').toLowerCase();
+  if (item.category === 'bottom' && /jogger|track/.test(n)) return 'joggers';
+  if (item.silhouette && SUBCAT_LABELS[item.silhouette]) return item.silhouette;
+  if (/polo/.test(n)) return 'polo';
+  if (/sweater|crewneck|knit|cardigan|hoodie/.test(n)) return 'knit';
+  if (/oxford|shirt|button/.test(n)) return 'oxford';
+  if (/tee|t-shirt/.test(n)) return 'tee';
+  if (/short/.test(n)) return 'shorts';
+  if (/jean|denim/.test(n)) return 'denim';
+  if (/trouser|dress pant|slack/.test(n)) return 'trousers';
+  if (/chino|pant/.test(n)) return 'chinos';
+  if (/blazer|suit|tuxedo/.test(n)) return 'blazer';
+  if (/jacket|puff|bomber|parka|coat/.test(n)) return 'bomber';
+  if (/glass|frame|shade/.test(n)) return 'sunglasses';
+  if (/watch/.test(n)) return 'watch';
+  if (/cap|beanie|hat/.test(n)) return 'cap';
+  return 'other';
+}
+
 function renderCloset() {
   document.querySelectorAll('#closetCategoryTabs .occasion-tab').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.cat === state.closetFilter);
@@ -1217,7 +1246,46 @@ function renderCloset() {
   document.getElementById('clearDemoBtn').style.display = hasDemo ? 'inline-flex' : 'none';
   document.getElementById('restoreDemoBtn').style.display = !hasDemo ? 'inline-flex' : 'none';
 
-  const filtered = state.closetFilter === 'all' ? state.items : state.items.filter(i => i.category === state.closetFilter);
+  const catItems = state.closetFilter === 'all' ? state.items : state.items.filter(i => i.category === state.closetFilter);
+  const subBar = document.getElementById('closetSubcatBar');
+  let filtered = catItems;
+
+  if (state.closetFilter !== 'all' && catItems.length > 8) {
+    const counts = new Map();
+    for (const it of catItems) {
+      const sub = getItemSubcat(it);
+      counts.set(sub, (counts.get(sub) || 0) + 1);
+    }
+    const entries = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+    if (entries.length > 1) {
+      if (state.closetSubFilter !== 'all' && !counts.has(state.closetSubFilter)) {
+        state.closetSubFilter = 'all';
+      }
+      subBar.style.display = 'flex';
+      subBar.innerHTML = [
+        `<button class="subcat-pill ${state.closetSubFilter === 'all' ? 'active' : ''}" data-sub="all">All <span class="subcat-count">${catItems.length}</span></button>`,
+        ...entries.map(([sub, cnt]) =>
+          `<button class="subcat-pill ${state.closetSubFilter === sub ? 'active' : ''}" data-sub="${sub}">${SUBCAT_LABELS[sub] || sub} <span class="subcat-count">${cnt}</span></button>`
+        )
+      ].join('');
+      subBar.querySelectorAll('.subcat-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.closetSubFilter = btn.dataset.sub;
+          renderCloset();
+        });
+      });
+      if (state.closetSubFilter !== 'all') {
+        filtered = catItems.filter(i => getItemSubcat(i) === state.closetSubFilter);
+      }
+    } else {
+      state.closetSubFilter = 'all';
+      subBar.style.display = 'none';
+    }
+  } else {
+    state.closetSubFilter = 'all';
+    subBar.style.display = 'none';
+  }
+
   const grid = document.getElementById('closetGrid');
 
   if (!filtered.length) {
@@ -1539,6 +1607,7 @@ function wireEvents() {
   }));
   document.querySelectorAll('#closetCategoryTabs .occasion-tab').forEach(btn => btn.addEventListener('click', () => {
     state.closetFilter = btn.dataset.cat;
+    state.closetSubFilter = 'all';
     renderCloset();
   }));
 

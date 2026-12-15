@@ -280,8 +280,55 @@ body {
   background: rgba(250, 248, 244, 0.96);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  margin: 0 -16px 14px;
+  margin: 0 -16px 12px;
   padding: 0 16px;
+}
+
+.subcat-bar {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  margin-bottom: 14px;
+  padding-bottom: 2px;
+}
+.subcat-bar::-webkit-scrollbar { display: none; }
+
+.subcat-pill {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--paper-elevated);
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.subcat-pill .subcat-count {
+  font-family: var(--mono);
+  font-size: 11px;
+  opacity: 0.65;
+}
+
+.subcat-pill.active {
+  background: var(--ink);
+  color: #FFFFFF;
+  border-color: var(--ink);
+}
+
+.subcat-pill.active .subcat-count {
+  opacity: 0.8;
 }
 
 .occasion-tabs {
