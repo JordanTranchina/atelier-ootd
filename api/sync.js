@@ -11,7 +11,8 @@ async function readState() {
       updatedAt: Date.now(),
       wardrobeItems: [],
       savedLooks: [],
-      wearLogs: []
+      wearLogs: [],
+      dailyToggles: null
     };
   }
   const res = await fetch(`${match.url}?t=${Date.now()}`, { cache: 'no-store' });
@@ -91,6 +92,13 @@ export default async function handler(req, res) {
             const merged = mergeById(state.wearLogs || [], [body.entry]);
             merged.sort((a, b) => (b.ts || 0) - (a.ts || 0));
             state.wearLogs = merged.slice(0, 60);
+            await writeState(state);
+          }
+          return res.status(200).json({ ok: true });
+        }
+        case 'upsertDailyToggles': {
+          if (body.dailyToggles && body.dailyToggles.date) {
+            state.dailyToggles = body.dailyToggles;
             await writeState(state);
           }
           return res.status(200).json({ ok: true });

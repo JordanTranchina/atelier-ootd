@@ -312,6 +312,11 @@ const SUPA = (() => {
     await postSync({ action: 'upsertWearLog', entry });
   }
 
+  async function upsertDailyToggles(dailyToggles) {
+    if (!dailyToggles) return;
+    await postSync({ action: 'upsertDailyToggles', dailyToggles });
+  }
+
   async function pullAll() {
     if (!isSignedIn()) return null;
     const res = await fetch('/api/sync', { cache: 'no-store' });
@@ -320,14 +325,15 @@ const SUPA = (() => {
     return {
       cloudItems: data.wardrobeItems || [],
       cloudLooks: data.savedLooks || [],
-      cloudLogs: data.wearLogs || []
+      cloudLogs: data.wearLogs || [],
+      cloudDailyToggles: data.dailyToggles || null
     };
   }
 
   return {
     loadConfig, isConfigured, isSignedIn, getConfig,
     uploadPhotoIfNeeded, upsertItems, deleteItem,
-    upsertSavedLook, deleteSavedLook, upsertWearLog, pullAll
+    upsertSavedLook, deleteSavedLook, upsertWearLog, upsertDailyToggles, pullAll
   };
 })();
 
@@ -544,8 +550,9 @@ function generateOutfit(lookIndex, occasion, weather, items, wearLog, usedInOthe
   const wornRecent = recentlyWornSet(wearLog);
 
   const locked = prevOutfit ? { ...prevOutfit.locked } : {};
-  const showLayer = prevOutfit ? prevOutfit.showLayer : null;
-  const showAcc = prevOutfit ? prevOutfit.showAcc : null;
+  const daily = getDailyToggles();
+  const showLayer = daily.showLayer !== null ? daily.showLayer : (prevOutfit ? prevOutfit.showLayer : null);
+  const showAcc = daily.showAcc !== null ? daily.showAcc : (prevOutfit ? prevOutfit.showAcc : null);
   const slotOrder = getActiveSlotOrder(weather, showLayer, showAcc);
 
   const outfit = { id: `look-${lookIndex + 1}`, title, bias, slots: {}, locked, showLayer, showAcc };
@@ -643,6 +650,11 @@ function processUploadedPhoto(file) {
 /* ==========================================================================
    APP STATE & RENDERERS
    ========================================================================== */
+function todayDateKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 const state = {
   tab: 'today',
   occasion: 'everyday',
@@ -651,12 +663,62 @@ const state = {
   showGaps: false,
   unit: 'F',
   weather: { tempF: 58, condition: 'cloudy', city: 'New York', isManual: false },
+  dailyToggles: { date: todayDateKey(), showLayer: null, showAcc: null },
   items: [],
   looks: [],
   savedLooks: [],
   wearLog: [],
   uploadQueue: []
 };
+
+function getDailyToggles() {
+  const today = todayDateKey();
+  if (!state.dailyToggles || state.dailyToggles.date !== today) {
+    state.dailyToggles = { date: today, showLayer: null, showAcc: null };
+  }
+  return state.dailyToggles;
+}
+
+function applyDailyTogglesToAllLooks() {
+  const daily = getDailyToggles();
+  const wornRecent = recentlyWornSet(state.wearLog);
+  const used = new Set();
+  state.looks = state.looks.map((look) => {
+    const showLayer = daily.showLayer !== null ? daily.showLayer : look.showLayer;
+    const showAcc = daily.showAcc !== null ? daily.showAcc : look.showAcc;
+    const slotOrder = getActiveSlotOrder(state.weather, showLayer, showAcc);
+    const nextSlots = {};
+    const nextLocked = {};
+    for (const s of slotOrder) {
+      if (look.slots[s]) nextSlots[s] = look.slots[s];
+      if (look.locked && look.locked[s]) nextLocked[s] = true;
+    }
+    const updated = { ...look, showLayer, showAcc, slots: nextSlots, locked: nextLocked };
+    for (const s of slotOrder) {
+      if (!updated.slots[s]) {
+        const pool = state.items.filter(i => i.category === s);
+        if (pool.length) {
+          updated.slots[s] = weightedPick(pool.map(candidate => ({
+            item: candidate,
+            score: scoreCandidate(candidate, { outfit: updated, weather: state.weather, occasion: state.occasion, wornRecent, usedInOtherLooks: used, archetypeBias: updated.bias })
+          })), 1.05);
+        }
+      }
+      if (updated.slots[s]) used.add(updated.slots[s].id);
+    }
+    updated.matchScore = computeOutfitHarmonyScore(updated);
+    updated.note = buildStyleNote(updated, state.weather, state.occasion);
+    return updated;
+  });
+}
+
+async function setDailyToggle(key, value) {
+  state.dailyToggles = { ...getDailyToggles(), date: todayDateKey(), [key]: value };
+  await DB.set('dailyToggles', state.dailyToggles);
+  SUPA.upsertDailyToggles(state.dailyToggles).catch(() => {});
+  applyDailyTogglesToAllLooks();
+  renderToday();
+}
 
 function showToast(msg) {
   const el = document.getElementById('toast');
@@ -936,15 +998,11 @@ function renderToday() {
   });
 
   document.getElementById('toggleLayerChip').addEventListener('click', () => {
-    look.showLayer = !hasLayer;
-    state.looks[state.activeLookIdx] = generateOutfit(state.activeLookIdx, state.occasion, state.weather, state.items, state.wearLog, null, look);
-    renderToday();
+    setDailyToggle('showLayer', !hasLayer);
   });
 
   document.getElementById('toggleAccChip').addEventListener('click', () => {
-    look.showAcc = !hasAcc;
-    state.looks[state.activeLookIdx] = generateOutfit(state.activeLookIdx, state.occasion, state.weather, state.items, state.wearLog, null, look);
-    renderToday();
+    setDailyToggle('showAcc', !hasAcc);
   });
 
   document.getElementById('shuffleUnlockedBtn').addEventListener('click', () => {
@@ -1413,6 +1471,10 @@ async function syncFromCloud() {
       if (pulled.cloudItems.length) { state.items = pulled.cloudItems; await DB.set('items', state.items); }
       if (pulled.cloudLooks.length) { state.savedLooks = pulled.cloudLooks; await DB.set('savedLooks', state.savedLooks); }
       if (pulled.cloudLogs.length) { state.wearLog = pulled.cloudLogs; await DB.set('wearLog', state.wearLog); }
+      if (pulled.cloudDailyToggles && pulled.cloudDailyToggles.date === todayDateKey()) {
+        state.dailyToggles = pulled.cloudDailyToggles;
+        await DB.set('dailyToggles', state.dailyToggles);
+      }
       generateAllThreeLooks(false);
       renderMasthead(); renderToday(); renderCloset(); renderSaved(); renderSyncSheet();
       showToast(`Synced ${pulled.cloudItems.length} pieces`);
@@ -1660,6 +1722,10 @@ async function init() {
   state.unit = await DB.get('unit', 'F');
   const savedWeather = await DB.get('weather', null);
   if (savedWeather) state.weather = savedWeather;
+  const savedToggles = await DB.get('dailyToggles', null);
+  if (savedToggles && savedToggles.date === todayDateKey()) {
+    state.dailyToggles = savedToggles;
+  }
 
   wireEvents();
   generateAllThreeLooks(false);
