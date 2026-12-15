@@ -933,7 +933,7 @@ function renderToday() {
             <h2 class="edit-headline">${escapeHtml(look.title)}</h2>
           </div>
 
-          <blockquote class="edit-pullquote">${escapeHtml(look.note)}</blockquote>
+          <blockquote class="edit-pullquote">${linkifyItemMentions(look.note, activeItems)}</blockquote>
 
           <div class="edit-toggles">
             <button class="hairline-chip" id="toggleLayerChip">${hasLayer ? '− Remove Outerwear' : '+ Add Outerwear'}</button>
@@ -984,6 +984,14 @@ function renderToday() {
 
   spread.querySelectorAll('[data-credit-id]').forEach(el => {
     el.addEventListener('click', () => openEditItemSheet(el.dataset.creditId));
+  });
+
+  spread.querySelectorAll('[data-jump-item]').forEach(btn => {
+    btn.addEventListener('click', () => openEditItemSheet(btn.dataset.jumpItem));
+  });
+
+  spread.querySelectorAll('[data-inspect-id]').forEach(el => {
+    el.addEventListener('click', () => openEditItemSheet(el.dataset.inspectId));
   });
 
   document.getElementById('toggleLayerChip').addEventListener('click', () => {
@@ -1108,15 +1116,29 @@ function computeNextBestPieces(items) {
       reasons.push(`strengthens your light ${rec.category} rotation`);
     }
 
-    const sampleNames = compatible.slice(0, 2).map(x => x.name);
-    const why = sampleNames.length
-      ? `${reasons.join(' and ')} — works immediately with ${sampleNames.join(' & ')}. ${rec.pitch}`
-      : `${reasons.join(' and ')}. ${rec.pitch}`;
+    const sampleItems = compatible.slice(0, 3);
+    const reasonPrefix = reasons.join(' and ');
 
-    return { rec, compatPct, priority, why };
+    return { rec, compatPct, priority, reasonPrefix, sampleItems };
   });
 
   return scored.sort((a, b) => b.priority - a.priority).slice(0, 6);
+}
+
+function itemRefLinkHtml(item, displayText = null) {
+  return `<button type="button" class="item-ref-link" data-jump-item="${escapeHtml(item.id)}">${escapeHtml(displayText || item.name)}</button>`;
+}
+
+function linkifyItemMentions(text, items) {
+  let html = escapeHtml(text || '');
+  const sorted = [...(items || [])].sort((a, b) => b.name.length - a.name.length);
+  for (const it of sorted) {
+    if (!it || !it.name) continue;
+    const escapedName = escapeHtml(it.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`(${escapedName})`, 'gi');
+    html = html.replace(re, match => itemRefLinkHtml(it, match));
+  }
+  return html;
 }
 
 function renderNextAdditions() {
@@ -1129,16 +1151,28 @@ function renderNextAdditions() {
     return;
   }
 
-  grid.innerHTML = recs.map((r, idx) => `
-    <div class="gap-card">
-      <div class="gap-thumb">${renderGarmentSVG(r.rec)}</div>
-      <div class="gap-body">
-        <div class="gap-kicker">0${idx + 1} · Pairs with ${r.compatPct}% of Wardrobe</div>
-        <div class="gap-name">${escapeHtml(r.rec.name)}</div>
-        <p class="gap-why">${escapeHtml(r.why)}</p>
+  grid.innerHTML = recs.map((r, idx) => {
+    const linksHtml = r.sampleItems.map(itemRefLinkHtml);
+    let pairingClause = '';
+    if (linksHtml.length === 1) pairingClause = ` — works immediately with ${linksHtml[0]}.`;
+    else if (linksHtml.length === 2) pairingClause = ` — works immediately with ${linksHtml[0]} &amp; ${linksHtml[1]}.`;
+    else if (linksHtml.length >= 3) pairingClause = ` — works immediately with ${linksHtml[0]}, ${linksHtml[1]} &amp; ${linksHtml[2]}.`;
+
+    return `
+      <div class="gap-card">
+        <div class="gap-thumb">${renderGarmentSVG(r.rec)}</div>
+        <div class="gap-body">
+          <div class="gap-kicker">0${idx + 1} · Pairs with ${r.compatPct}% of Wardrobe</div>
+          <div class="gap-name">${escapeHtml(r.rec.name)}</div>
+          <p class="gap-why">${escapeHtml(r.reasonPrefix)}${pairingClause} ${escapeHtml(r.rec.pitch)}</p>
+        </div>
       </div>
-    </div>
-  `).join('');
+    `;
+  }).join('');
+
+  grid.querySelectorAll('[data-jump-item]').forEach(btn => {
+    btn.addEventListener('click', () => openEditItemSheet(btn.dataset.jumpItem));
+  });
 }
 
 function renderCloset() {
@@ -1246,21 +1280,29 @@ function renderSaved() {
 
   const logEl = document.getElementById('wearLogList');
   if (!state.wearLog.length) {
-    logEl.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">Tap <strong>Wore It</strong> on an outfit to record it in your wear ledger.</div>`;
+    logEl.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">Tap <strong>Wore It</strong> on an outfit to record it here.</div>`;
   } else {
     logEl.innerHTML = state.wearLog.slice(0, 8).map(e => {
       const dateStr = new Date(e.ts).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-      const names = (e.itemIds || []).map(id => byId[id] && byId[id].name).filter(Boolean).join(' · ');
+      const linkedNames = (e.itemIds || [])
+        .map(id => byId[id])
+        .filter(Boolean)
+        .map(itemRefLinkHtml)
+        .join(' · ');
       return `
         <div class="saved-plate" style="padding:11px 14px;">
           <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
             <strong style="font-family:var(--serif);font-size:15px;">${escapeHtml(e.title)}</strong>
             <span style="font-family:var(--mono);font-size:10px;color:var(--ink-muted);">${dateStr}</span>
           </div>
-          <div style="font-size:12px;color:var(--ink-soft);">${escapeHtml(names || 'Logged outfit')}</div>
+          <div style="font-size:12px;color:var(--ink-soft);">${linkedNames || 'Logged outfit'}</div>
         </div>
       `;
     }).join('');
+
+    logEl.querySelectorAll('[data-jump-item]').forEach(btn => {
+      btn.addEventListener('click', () => openEditItemSheet(btn.dataset.jumpItem));
+    });
   }
 }
 
