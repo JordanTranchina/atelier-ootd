@@ -76,7 +76,19 @@
       <section class="view-section" id="view-closet">
         <div class="section-head">
           <h2 class="section-title">Wardrobe</h2>
-          <button class="btn btn-primary" style="flex:0;white-space:nowrap;padding:0 16px;min-height:44px;" id="closetAddBtn">+ Add</button>
+          <div class="closet-head-actions">
+            <div class="view-mode-toggle" id="closetViewToggle" role="group" aria-label="Wardrobe view mode">
+              <button class="view-mode-btn active" data-mode="wardrobe" aria-label="Wardrobe closet view" title="Wardrobe View">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="16" height="16"><path d="M12 6a2 2 0 1 0-2-2c0 1.5 2 2 2 3.5V9"/><path d="M3 17.5 12 9l9 8.5a1 1 0 0 1-.7 1.7H3.7a1 1 0 0 1-.7-1.7z"/></svg>
+                <span>Closet</span>
+              </button>
+              <button class="view-mode-btn" data-mode="grid" aria-label="Grid view" title="Grid View">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="16" height="16"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                <span>Grid</span>
+              </button>
+            </div>
+            <button class="btn btn-primary" style="flex:0;white-space:nowrap;padding:0 14px;min-height:44px;" id="closetAddBtn">+ Add</button>
+          </div>
         </div>
 
         <div class="occasion-bar closet-filter-bar">
@@ -91,7 +103,8 @@
         </div>
         <div class="subcat-bar" id="closetSubcatBar" style="display:none;"></div>
 
-        <div class="closet-grid" id="closetGrid"></div>
+        <div class="armoire-view" id="closetArmoire"></div>
+        <div class="closet-grid" id="closetGrid" style="display:none;"></div>
       </section>
 
       <!-- SAVED -->

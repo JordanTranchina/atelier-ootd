@@ -331,6 +331,445 @@ body {
   opacity: 0.8;
 }
 
+/* ==========================================================================
+   WARDROBE VIEW MODE TOGGLE & BESPOKE ARMOIRE (HANGERS + FOLDED PILES)
+   ========================================================================== */
+.closet-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.view-mode-toggle {
+  display: inline-flex;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-xs);
+  background: var(--paper-elevated);
+  overflow: hidden;
+}
+
+.view-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.view-mode-btn.active {
+  background: var(--ink);
+  color: #FFFFFF;
+}
+
+.armoire-view {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid #C8BBA8;
+  border-radius: 10px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #EFE9DE 0%, #E7DFD1 100%);
+  box-shadow: inset 0 10px 24px rgba(52, 38, 22, 0.08), 0 8px 24px rgba(17, 16, 14, 0.06);
+}
+
+.armoire-bay {
+  position: relative;
+  padding: 14px 0 0;
+  min-width: 0;
+}
+
+.armoire-bay-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px 10px;
+}
+
+.armoire-bay-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #6B5D4D;
+}
+
+.armoire-bay-hint {
+  font-size: 11px;
+  color: #8A7B68;
+}
+
+/* Brushed brass hanging rail */
+.closet-rod-wrap {
+  position: relative;
+  padding-top: 8px;
+}
+
+.closet-rod {
+  position: relative;
+  height: 9px;
+  margin: 0 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #E2CFA8 0%, #B89863 48%, #7E6338 100%);
+  box-shadow: 0 4px 10px rgba(45, 32, 18, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.65);
+  z-index: 2;
+}
+
+.closet-rod::before,
+.closet-rod::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  width: 8px;
+  height: 15px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #8B7350 0%, #4E3E2A 100%);
+}
+.closet-rod::before { left: -4px; }
+.closet-rod::after { right: -4px; }
+
+.hanger-rail {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  padding: 0 16px 18px;
+  margin-top: -5px;
+  scrollbar-width: none;
+}
+.hanger-rail::-webkit-scrollbar { display: none; }
+
+.hung-item {
+  flex: 0 0 116px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transform-origin: top center;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hung-item:hover,
+.hung-item:active {
+  transform: rotate(-1.6deg) translateY(2px);
+}
+
+.hanger-svg {
+  width: 78px;
+  height: 30px;
+  display: block;
+  margin-bottom: -10px;
+  z-index: 3;
+  filter: drop-shadow(0 2px 3px rgba(45, 32, 18, 0.22));
+}
+
+.hung-garment {
+  width: 112px;
+  height: 132px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  z-index: 2;
+}
+
+.hung-garment img,
+.hung-garment svg {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 12px rgba(38, 28, 16, 0.18));
+}
+
+.hung-label {
+  margin-top: 6px;
+  max-width: 112px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.72);
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(17, 16, 14, 0.08);
+}
+
+/* Walnut shelf plank */
+.shelf-plank {
+  height: 14px;
+  background: linear-gradient(180deg, #D9C8AE 0%, #BFA786 35%, #9B7F5C 100%);
+  border-top: 1px solid #E9DCC8;
+  border-bottom: 1px solid #7D6445;
+  box-shadow: 0 7px 14px rgba(45, 32, 18, 0.2);
+}
+
+/* Folded piles row */
+.piles-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 16px 0;
+  min-height: 158px;
+  scrollbar-width: none;
+}
+.piles-row::-webkit-scrollbar { display: none; }
+
+.folded-pile {
+  flex: 0 0 118px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.18s ease;
+}
+
+.folded-pile:active { transform: translateY(2px); }
+
+.folded-top-preview {
+  width: 96px;
+  height: 66px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin-bottom: -8px;
+  z-index: 4;
+  transition: transform 0.2s ease;
+}
+
+.folded-pile.open .folded-top-preview {
+  transform: translateY(-4px) scale(1.04);
+}
+
+.folded-top-preview img,
+.folded-top-preview svg {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 7px rgba(38, 28, 16, 0.22));
+}
+
+.folded-stack {
+  width: 108px;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 0;
+  z-index: 2;
+}
+
+.folded-slab {
+  width: 100%;
+  height: 14px;
+  border-radius: 5px 5px 3px 3px;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.22), inset 0 -2px 3px rgba(0, 0, 0, 0.18), 0 2px 3px rgba(0, 0, 0, 0.14);
+  margin-top: -3px;
+  position: relative;
+}
+
+.folded-slab::after {
+  content: '';
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 50%;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.pile-tag {
+  margin: 6px 0 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(17, 16, 14, 0.14);
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.folded-pile.open .pile-tag {
+  background: var(--ink);
+  color: #FFFFFF;
+  border-color: var(--ink);
+}
+
+.pile-tag-count {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  opacity: 0.7;
+}
+
+/* Open pile inspection tray */
+.pile-drawer {
+  background: #FAF8F4;
+  border-top: 1px solid #D5C8B5;
+  padding: 12px 14px 14px;
+  animation: sheetRise 0.16s ease;
+}
+
+.pile-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.pile-drawer-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.pile-drawer-close {
+  background: none;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.pile-drawer-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 760px) {
+  .pile-drawer-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.pile-drawer-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 6px;
+  background: var(--studio);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.pile-drawer-img {
+  width: 100%;
+  height: 74px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pile-drawer-img img,
+.pile-drawer-img svg {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.pile-drawer-name {
+  width: 100%;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+/* Accessory Valet Shelf & Shoe Rack */
+.valet-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px 16px 10px;
+  scrollbar-width: none;
+}
+.valet-row::-webkit-scrollbar { display: none; }
+
+.valet-item {
+  flex: 0 0 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.valet-visual {
+  width: 82px;
+  height: 64px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.valet-visual img,
+.valet-visual svg {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 8px rgba(38, 28, 16, 0.18));
+}
+
+.valet-name {
+  max-width: 90px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(255, 255, 255, 0.78);
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(17, 16, 14, 0.08);
+}
+
 .occasion-tabs {
   display: flex;
   gap: 18px;

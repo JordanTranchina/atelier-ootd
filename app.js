@@ -695,6 +695,8 @@ const state = {
   activeLookIdx: 0,
   closetFilter: 'all',
   closetSubFilter: 'all',
+  closetView: 'wardrobe',
+  expandedPile: null,
   showGaps: false,
   unit: 'F',
   weather: { tempF: 58, condition: 'cloudy', city: 'New York', isManual: false },
@@ -1237,9 +1239,213 @@ function getItemSubcat(item) {
   return 'other';
 }
 
+function renderHangerSVG() {
+  return `<svg class="hanger-svg" viewBox="0 0 100 38" fill="none" aria-hidden="true">
+    <path d="M50 3c0-1.5 1.8-2.5 3.5-2.5 2.4 0 4.2 1.7 4.2 3.8 0 2-1.3 3.2-3.2 4.3L50 11.2V14" stroke="#8C6E3F" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M50 14 9 32.5c-2.6 1.2-2 4.5.9 4.5h80.4c2.9 0 3.5-3.3.9-4.5L50 14z" fill="url(#woodHanger)" stroke="#7D6242" stroke-width="1.4"/>
+    <defs>
+      <linearGradient id="woodHanger" x1="10" y1="14" x2="90" y2="37" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#D7BE9A"/>
+        <stop offset="50%" stop-color="#BA9A70"/>
+        <stop offset="100%" stop-color="#9A7A51"/>
+      </linearGradient>
+    </defs>
+  </svg>`;
+}
+
+function buildFoldedPiles(items, prefix) {
+  const groups = new Map();
+  for (const it of items) {
+    const sub = getItemSubcat(it);
+    if (!groups.has(sub)) groups.set(sub, []);
+    groups.get(sub).push(it);
+  }
+  const piles = [];
+  for (const [sub, list] of Array.from(groups.entries()).sort((a, b) => b[1].length - a[1].length)) {
+    const label = SUBCAT_LABELS[sub] || sub;
+    if (list.length > 8) {
+      // Split large stacks into Dark & Light folded piles like a real closet
+      const darks = list.filter(i => (COLOR_MAP[i.color] || {}).dark);
+      const lights = list.filter(i => !(COLOR_MAP[i.color] || {}).dark);
+      if (darks.length && lights.length) {
+        piles.push({ id: `${prefix}-${sub}-dark`, label: `${label} · Dark`, items: darks });
+        piles.push({ id: `${prefix}-${sub}-light`, label: `${label} · Light`, items: lights });
+        continue;
+      }
+    }
+    piles.push({ id: `${prefix}-${sub}`, label, items: list });
+  }
+  return piles;
+}
+
+function renderShelfBay(title, piles, bayId) {
+  if (!piles.length) return '';
+  const activePile = piles.find(p => p.id === state.expandedPile);
+  const pilesHtml = piles.map(pile => {
+    const isOpen = state.expandedPile === pile.id;
+    const topItem = pile.items[0];
+    const slabs = pile.items.slice(0, 7).map((it, idx) => {
+      const col = COLOR_MAP[it.color] || COLOR_PALETTE[0];
+      const offset = ((idx % 3) - 1) * 1.5;
+      return `<div class="folded-slab" style="background:${col.hex};transform:translateX(${offset}px);"></div>`;
+    }).join('');
+    return `
+      <button class="folded-pile ${isOpen ? 'open' : ''}" data-pile-id="${pile.id}">
+        <div class="folded-top-preview">${renderItemVisual(topItem)}</div>
+        <div class="folded-stack">${slabs}</div>
+        <span class="pile-tag">${escapeHtml(pile.label)} <span class="pile-tag-count">${pile.items.length}</span></span>
+      </button>
+    `;
+  }).join('');
+
+  const drawerHtml = activePile ? `
+    <div class="pile-drawer">
+      <div class="pile-drawer-head">
+        <span class="pile-drawer-title">${escapeHtml(activePile.label)} (${activePile.items.length}) · Tap any piece to edit</span>
+        <button class="pile-drawer-close" data-close-pile="1">Close</button>
+      </div>
+      <div class="pile-drawer-grid">
+        ${activePile.items.map(it => `
+          <button class="pile-drawer-item" data-item-id="${it.id}">
+            <div class="pile-drawer-img">${renderItemVisual(it)}</div>
+            <div class="pile-drawer-name">${escapeHtml(it.name)}</div>
+          </button>
+        `).join('')}
+      </div>
+    </div>
+  ` : '';
+
+  return `
+    <div class="armoire-bay" data-bay="${bayId}">
+      <div class="armoire-bay-head">
+        <span class="armoire-bay-title">${title}</span>
+        <span class="armoire-bay-hint">Tap a stack to open</span>
+      </div>
+      <div class="piles-row">${pilesHtml}</div>
+      <div class="shelf-plank"></div>
+      ${drawerHtml}
+    </div>
+  `;
+}
+
+function renderArmoire(filtered) {
+  const armoire = document.getElementById('closetArmoire');
+  const isHung = (it) => {
+    if (it.category === 'layer') return true;
+    if (it.category === 'top') {
+      const sub = getItemSubcat(it);
+      return sub === 'oxford' || sub === 'polo';
+    }
+    return false;
+  };
+
+  const hung = filtered.filter(isHung);
+  const foldedTops = filtered.filter(it => it.category === 'top' && !isHung(it));
+  const foldedBottoms = filtered.filter(it => it.category === 'bottom');
+  const accessories = filtered.filter(it => it.category === 'accessory');
+  const shoes = filtered.filter(it => it.category === 'shoes');
+
+  const sections = [];
+
+  if (hung.length) {
+    sections.push(`
+      <div class="armoire-bay">
+        <div class="armoire-bay-head">
+          <span class="armoire-bay-title">Hanging Rail · ${hung.length}</span>
+          <span class="armoire-bay-hint">Swipe rail · Tap to edit</span>
+        </div>
+        <div class="closet-rod-wrap">
+          <div class="closet-rod"></div>
+          <div class="hanger-rail">
+            ${hung.map(it => `
+              <button class="hung-item" data-item-id="${it.id}">
+                ${renderHangerSVG()}
+                <div class="hung-garment">${renderItemVisual(it)}</div>
+                <span class="hung-label">${escapeHtml(it.name)}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="shelf-plank"></div>
+      </div>
+    `);
+  }
+
+  if (foldedTops.length) {
+    sections.push(renderShelfBay(`Folded Tops · ${foldedTops.length}`, buildFoldedPiles(foldedTops, 'tops'), 'tops'));
+  }
+
+  if (foldedBottoms.length) {
+    sections.push(renderShelfBay(`Folded Bottoms · ${foldedBottoms.length}`, buildFoldedPiles(foldedBottoms, 'bottoms'), 'bottoms'));
+  }
+
+  if (accessories.length) {
+    sections.push(`
+      <div class="armoire-bay">
+        <div class="armoire-bay-head">
+          <span class="armoire-bay-title">Valet Shelf · ${accessories.length}</span>
+          <span class="armoire-bay-hint">Accessories</span>
+        </div>
+        <div class="valet-row">
+          ${accessories.map(it => `
+            <button class="valet-item" data-item-id="${it.id}">
+              <div class="valet-visual">${renderItemVisual(it)}</div>
+              <span class="valet-name">${escapeHtml(it.name)}</span>
+            </button>
+          `).join('')}
+        </div>
+        <div class="shelf-plank"></div>
+      </div>
+    `);
+  }
+
+  if (shoes.length) {
+    sections.push(`
+      <div class="armoire-bay">
+        <div class="armoire-bay-head">
+          <span class="armoire-bay-title">Shoe Rack · ${shoes.length}</span>
+        </div>
+        <div class="valet-row">
+          ${shoes.map(it => `
+            <button class="valet-item" data-item-id="${it.id}">
+              <div class="valet-visual">${renderItemVisual(it)}</div>
+              <span class="valet-name">${escapeHtml(it.name)}</span>
+            </button>
+          `).join('')}
+        </div>
+        <div class="shelf-plank"></div>
+      </div>
+    `);
+  }
+
+  armoire.innerHTML = sections.join('');
+
+  armoire.querySelectorAll('[data-pile-id]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.pileId;
+      state.expandedPile = state.expandedPile === id ? null : id;
+      renderArmoire(filtered);
+    });
+  });
+
+  armoire.querySelectorAll('[data-close-pile]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.expandedPile = null;
+      renderArmoire(filtered);
+    });
+  });
+
+  armoire.querySelectorAll('[data-item-id]').forEach(el => {
+    el.addEventListener('click', () => openEditItemSheet(el.dataset.itemId));
+  });
+}
+
 function renderCloset() {
   document.querySelectorAll('#closetCategoryTabs .occasion-tab').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.cat === state.closetFilter);
+  });
+  document.querySelectorAll('#closetViewToggle .view-mode-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.mode === state.closetView);
   });
 
   const hasDemo = state.items.some(i => i.isDemo);
@@ -1271,6 +1477,7 @@ function renderCloset() {
       subBar.querySelectorAll('.subcat-pill').forEach(btn => {
         btn.addEventListener('click', () => {
           state.closetSubFilter = btn.dataset.sub;
+          state.expandedPile = null;
           renderCloset();
         });
       });
@@ -1287,11 +1494,24 @@ function renderCloset() {
   }
 
   const grid = document.getElementById('closetGrid');
+  const armoire = document.getElementById('closetArmoire');
 
   if (!filtered.length) {
+    armoire.style.display = 'none';
+    grid.style.display = 'grid';
     grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">No pieces in this section yet. Tap <strong>+ Add</strong> to import from your Pixel or iPad.</div>`;
     return;
   }
+
+  if (state.closetView === 'wardrobe') {
+    grid.style.display = 'none';
+    armoire.style.display = 'flex';
+    renderArmoire(filtered);
+    return;
+  }
+
+  armoire.style.display = 'none';
+  grid.style.display = 'grid';
 
   const catNames = { top: 'Top', bottom: 'Bottom', layer: 'Outerwear', shoes: 'Shoes', accessory: 'Accessory' };
   const showCatBadge = state.closetFilter === 'all';
@@ -1608,6 +1828,12 @@ function wireEvents() {
   document.querySelectorAll('#closetCategoryTabs .occasion-tab').forEach(btn => btn.addEventListener('click', () => {
     state.closetFilter = btn.dataset.cat;
     state.closetSubFilter = 'all';
+    state.expandedPile = null;
+    renderCloset();
+  }));
+  document.querySelectorAll('#closetViewToggle .view-mode-btn').forEach(btn => btn.addEventListener('click', async () => {
+    state.closetView = btn.dataset.mode;
+    await DB.set('closetView', state.closetView);
     renderCloset();
   }));
 
@@ -1823,6 +2049,7 @@ async function init() {
   state.savedLooks = await DB.get('savedLooks', []);
   state.wearLog = await DB.get('wearLog', []);
   state.unit = await DB.get('unit', 'F');
+  state.closetView = await DB.get('closetView', 'wardrobe');
   const savedWeather = await DB.get('weather', null);
   if (savedWeather) state.weather = savedWeather;
   const savedToggles = await DB.get('dailyToggles', null);
