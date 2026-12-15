@@ -317,6 +317,10 @@ const SUPA = (() => {
     await postSync({ action: 'upsertDailyToggles', dailyToggles });
   }
 
+  async function upsertCalendarUrl(calendarUrl) {
+    await postSync({ action: 'upsertCalendarUrl', calendarUrl: calendarUrl || '' });
+  }
+
   async function pullAll() {
     if (!isSignedIn()) return null;
     const res = await fetch('/api/sync', { cache: 'no-store' });
@@ -326,14 +330,15 @@ const SUPA = (() => {
       cloudItems: data.wardrobeItems || [],
       cloudLooks: data.savedLooks || [],
       cloudLogs: data.wearLogs || [],
-      cloudDailyToggles: data.dailyToggles || null
+      cloudDailyToggles: data.dailyToggles || null,
+      cloudCalendarUrl: data.calendarUrl || ''
     };
   }
 
   return {
     loadConfig, isConfigured, isSignedIn, getConfig,
     uploadPhotoIfNeeded, upsertItems, deleteItem,
-    upsertSavedLook, deleteSavedLook, upsertWearLog, upsertDailyToggles, pullAll
+    upsertSavedLook, deleteSavedLook, upsertWearLog, upsertDailyToggles, upsertCalendarUrl, pullAll
   };
 })();
 
@@ -701,6 +706,8 @@ const state = {
   unit: 'F',
   weather: { tempF: 58, condition: 'cloudy', city: 'New York', isManual: false },
   dailyToggles: { date: todayDateKey(), showLayer: null, showAcc: null },
+  calendarUrl: '',
+  calendarEvents: [],
   items: [],
   looks: [],
   savedLooks: [],
@@ -779,14 +786,92 @@ function renderItemVisual(item) {
     : renderGarmentSVG(item);
 }
 
+function isTodayWeekend() {
+  const dow = new Date().getDay();
+  return dow === 0 || dow === 6;
+}
+
+function getDailyOptionPlans() {
+  const weekend = isTodayWeekend();
+  const events = state.calendarEvents || [];
+  const eveningEv = events.find(e => e.kind === 'evening' || e.kind === 'formal');
+  const clientEv = events.find(e => e.kind === 'client');
+  const activeEv = events.find(e => e.kind === 'active');
+
+  if (weekend) {
+    return [
+      { occasion: 'weekend', title: activeEv ? `Active · ${activeEv.summary.slice(0, 18)}` : 'Off-Duty Relaxed' },
+      { occasion: 'everyday', title: clientEv ? clientEv.summary.slice(0, 22) : 'Weekend Out' },
+      { occasion: 'nightout', title: eveningEv ? eveningEv.summary.slice(0, 22) : 'Evening Out' }
+    ];
+  }
+  return [
+    { occasion: 'work', title: 'WFH Casual' },
+    { occasion: clientEv ? 'everyday' : 'work', title: clientEv ? clientEv.summary.slice(0, 22) : 'Smart Casual' },
+    { occasion: eveningEv ? 'nightout' : 'everyday', title: eveningEv ? eveningEv.summary.slice(0, 22) : 'After-Hours Ready' }
+  ];
+}
+
+function renderDayContextBar() {
+  const weekend = isTodayWeekend();
+  const dayName = new Date().toLocaleDateString('en-US', { weekday: 'long' });
+  const badge = document.getElementById('dayTypeBadge');
+  const summary = document.getElementById('dayCalendarSummary');
+  const calLabel = document.getElementById('calendarBtnLabel');
+  if (!badge || !summary) return;
+
+  badge.textContent = weekend ? `${dayName} · Weekend` : `${dayName} · Workday`;
+  const events = state.calendarEvents || [];
+  if (events.length) {
+    const preview = events.slice(0, 2).map(e => `${e.startLabel !== 'All day' ? e.startLabel + ' ' : ''}${e.summary}`).join(' · ');
+    summary.textContent = preview;
+    if (calLabel) calLabel.textContent = `${events.length} Event${events.length > 1 ? 's' : ''}`;
+  } else if (state.calendarUrl) {
+    summary.textContent = weekend ? 'Clear calendar · 3 weekend options' : 'Clear calendar · 3 WFH options';
+    if (calLabel) calLabel.textContent = 'Calendar ✓';
+  } else {
+    summary.textContent = weekend ? '3 weekend options' : '3 WFH workday options';
+    if (calLabel) calLabel.textContent = 'Calendar';
+  }
+}
+
+async function refreshCalendarEvents(regenerate = true) {
+  if (!state.calendarUrl) {
+    state.calendarEvents = [];
+    renderDayContextBar();
+    return;
+  }
+  try {
+    const res = await fetch('/api/calendar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: state.calendarUrl, dateYmd: todayDateKey() })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      state.calendarEvents = data.events || [];
+      renderDayContextBar();
+      if (regenerate) {
+        generateAllThreeLooks(true);
+        renderToday();
+      }
+    }
+  } catch {}
+}
+
 function generateAllThreeLooks(preserveLocks = false) {
+  const plans = getDailyOptionPlans();
   const used = new Set(), nextLooks = [];
   for (let i = 0; i < 3; i++) {
-    const look = generateOutfit(i, state.occasion, state.weather, state.items, state.wearLog, used, preserveLocks ? state.looks[i] : null);
+    const plan = plans[i];
+    const look = generateOutfit(i, plan.occasion, state.weather, state.items, state.wearLog, used, preserveLocks ? state.looks[i] : null);
+    look.title = plan.title;
+    look.occasion = plan.occasion;
     Object.values(look.slots).forEach(it => { if (it) used.add(it.id); });
     nextLooks.push(look);
   }
   state.looks = nextLooks;
+  renderDayContextBar();
 }
 
 function renderMasthead() {
@@ -810,10 +895,7 @@ function renderMasthead() {
 }
 
 function renderToday() {
-  document.querySelectorAll('#occasionTabs .occasion-tab').forEach(btn => {
-    btn.style.display = '';
-    btn.classList.toggle('active', btn.dataset.occasion === state.occasion);
-  });
+  renderDayContextBar();
 
   const selectorEl = document.getElementById('lookSelector');
   selectorEl.innerHTML = state.looks.map((look, idx) => {
@@ -918,16 +1000,15 @@ function renderToday() {
     `;
   }).join('');
 
-  const creditsHtml = slotOrder.map((s, idx) => {
+  const creditsHtml = slotOrder.map((s) => {
     const it = look.slots[s];
     if (!it) return '';
     return `
       <div class="credit-row" data-credit-id="${it.id}" style="cursor:pointer;">
         <div class="credit-left">
-          <span class="credit-idx">0${idx + 1}</span>
+          <span class="credit-idx">${slotLabels[s]}</span>
           <span class="credit-name">${escapeHtml(it.name)}</span>
         </div>
-        <span class="credit-meta">${slotLabels[s]} · ${warmthLabels[it.warmth] || 'Mid'}</span>
       </div>
     `;
   }).join('');
@@ -943,7 +1024,7 @@ function renderToday() {
         <span class="plate-crop bl"></span><span class="plate-crop br"></span>
         <span class="plate-meta-tr">${formatTemp(state.weather.tempF)} · ${(WEATHER_CONDS[state.weather.condition] || WEATHER_CONDS.cloudy).short}</span>
         ${hasRealPhotos ? '' : `<div class="mannequin-silhouette">${silhouetteSvg}</div>`}
-        <div class="mannequin-stack ${hasLayer ? '' : 'no-layer'}">${tiersHtml}</div>
+        <div class="mannequin-stack count-${activeItems.length} ${hasLayer ? '' : 'no-layer'}">${tiersHtml}</div>
         <div class="studio-shadow"></div>
       </div>
 
@@ -956,22 +1037,20 @@ function renderToday() {
             <h2 class="edit-headline">${escapeHtml(look.title)}</h2>
           </div>
 
-          <blockquote class="edit-pullquote">${escapeHtml(look.note)}</blockquote>
-
           <div class="edit-toggles">
             <button class="hairline-chip ${hasLayer ? 'active' : ''}" id="toggleLayerChip">${hasLayer ? '− Outerwear' : '+ Outerwear'}</button>
             <button class="hairline-chip ${hasAcc ? 'active' : ''}" id="toggleAccChip">${hasAcc ? '− Accessory' : '+ Accessory'}</button>
           </div>
 
           <div class="color-story">
-            <div class="micro-heading">Color Story</div>
+            <div class="micro-heading">Colors</div>
             <div class="color-story-grid" style="--cols:${Math.max(1, activeItems.length)};">
               ${colorStoryHtml}
             </div>
           </div>
 
           <div class="credits-list">
-            <div class="micro-heading" style="margin-bottom:2px;">Garment Credits</div>
+            <div class="micro-heading" style="margin-bottom:2px;">Items</div>
             ${creditsHtml}
           </div>
         </div>
@@ -1043,9 +1122,13 @@ function renderToday() {
   });
 
   document.getElementById('shuffleUnlockedBtn').addEventListener('click', () => {
-    state.looks[state.activeLookIdx] = generateOutfit(state.activeLookIdx, state.occasion, state.weather, state.items, state.wearLog, null, look);
+    const plan = getDailyOptionPlans()[state.activeLookIdx] || { occasion: 'everyday', title: look.title };
+    const next = generateOutfit(state.activeLookIdx, look.occasion || plan.occasion, state.weather, state.items, state.wearLog, null, look);
+    next.title = look.title;
+    next.occasion = look.occasion || plan.occasion;
+    state.looks[state.activeLookIdx] = next;
     renderToday();
-    showToast(lockedCount > 0 ? 'Shuffled unlocked pieces' : 'New editorial look composed');
+    showToast(lockedCount > 0 ? 'Shuffled unlocked pieces' : 'New look composed');
   });
 
   document.getElementById('saveLookBtn').addEventListener('click', async () => {
@@ -1806,6 +1889,11 @@ async function syncFromCloud() {
         state.dailyToggles = pulled.cloudDailyToggles;
         await DB.set('dailyToggles', state.dailyToggles);
       }
+      if (pulled.cloudCalendarUrl && pulled.cloudCalendarUrl !== state.calendarUrl) {
+        state.calendarUrl = pulled.cloudCalendarUrl;
+        await DB.set('calendarUrl', state.calendarUrl);
+        refreshCalendarEvents(true);
+      }
       generateAllThreeLooks(false);
       renderMasthead(); renderToday(); renderCloset(); renderSaved(); renderSyncSheet();
       showToast(`Synced ${pulled.cloudItems.length} pieces`);
@@ -1829,11 +1917,49 @@ function switchTab(tab) {
 
 function wireEvents() {
   document.querySelectorAll('[data-tab]').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
-  document.querySelectorAll('#occasionTabs .occasion-tab').forEach(btn => btn.addEventListener('click', () => {
-    state.occasion = btn.dataset.occasion;
-    generateAllThreeLooks(false);
+  // Calendar sheet
+  const calSheet = document.getElementById('calendarSheetBackdrop');
+  const renderCalSheetEvents = () => {
+    const box = document.getElementById('calendarEventsList');
+    if (!state.calendarEvents.length) {
+      box.innerHTML = `<div style="font-size:13px;color:var(--ink-muted);padding:10px 12px;background:var(--studio);border:1px solid var(--rule);border-radius:4px;">${state.calendarUrl ? 'No events found on your calendar for today.' : 'No calendar connected yet.'}</div>`;
+    } else {
+      box.innerHTML = state.calendarEvents.map(ev => `
+        <div class="cal-event-item">
+          <span>${escapeHtml(ev.summary)}</span>
+          <span class="cal-event-time">${escapeHtml(ev.startLabel)}</span>
+        </div>
+      `).join('');
+    }
+  };
+  document.getElementById('openCalendarBtn').addEventListener('click', () => {
+    document.getElementById('calendarUrlInput').value = state.calendarUrl || '';
+    renderCalSheetEvents();
+    calSheet.classList.add('open');
+  });
+  document.getElementById('closeCalendarSheet').addEventListener('click', () => calSheet.classList.remove('open'));
+  document.getElementById('saveCalendarBtn').addEventListener('click', async () => {
+    const val = document.getElementById('calendarUrlInput').value.trim();
+    state.calendarUrl = val;
+    await DB.set('calendarUrl', val);
+    SUPA.upsertCalendarUrl(val).catch(() => {});
+    showToast('Syncing calendar…');
+    await refreshCalendarEvents(true);
+    renderCalSheetEvents();
+    calSheet.classList.remove('open');
+    showToast(state.calendarEvents.length ? `Found ${state.calendarEvents.length} event(s) today` : 'Calendar connected');
+  });
+  document.getElementById('clearCalendarBtn').addEventListener('click', async () => {
+    state.calendarUrl = '';
+    state.calendarEvents = [];
+    await DB.set('calendarUrl', '');
+    SUPA.upsertCalendarUrl('').catch(() => {});
+    renderDayContextBar();
+    generateAllThreeLooks(true);
     renderToday();
-  }));
+    calSheet.classList.remove('open');
+    showToast('Calendar disconnected');
+  });
   document.querySelectorAll('#closetCategoryTabs .occasion-tab').forEach(btn => btn.addEventListener('click', () => {
     state.closetFilter = btn.dataset.cat;
     state.closetSubFilter = 'all';
@@ -2046,7 +2172,7 @@ function wireEvents() {
   document.getElementById('citySearchBtn').addEventListener('click', runCitySearch);
   document.getElementById('citySearchInput').addEventListener('keydown', e => { if (e.key === 'Enter') runCitySearch(); });
 
-  ['syncSheetBackdrop', 'weatherSheetBackdrop', 'uploadSheetBackdrop', 'editItemSheetBackdrop'].forEach(id => {
+  ['calendarSheetBackdrop', 'syncSheetBackdrop', 'weatherSheetBackdrop', 'uploadSheetBackdrop', 'editItemSheetBackdrop'].forEach(id => {
     document.getElementById(id).addEventListener('click', (e) => { if (e.target.id === id) e.target.classList.remove('open'); });
   });
 }
@@ -2059,6 +2185,7 @@ async function init() {
   state.wearLog = await DB.get('wearLog', []);
   state.unit = await DB.get('unit', 'F');
   state.closetView = await DB.get('closetView', 'wardrobe');
+  state.calendarUrl = await DB.get('calendarUrl', '');
   const savedWeather = await DB.get('weather', null);
   if (savedWeather) state.weather = savedWeather;
   const savedToggles = await DB.get('dailyToggles', null);
@@ -2072,6 +2199,7 @@ async function init() {
   renderToday();
 
   if (SUPA.isSignedIn()) syncFromCloud();
+  if (state.calendarUrl) refreshCalendarEvents(true);
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
