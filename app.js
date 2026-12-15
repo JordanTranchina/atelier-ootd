@@ -385,10 +385,10 @@ async function searchCities(query) {
    GQ STYLING ENGINE
    ========================================================================== */
 const OCCASION_TARGETS = {
-  everyday: { label: 'Everyday',  targetFormality: 1.7, titles: ['The Modern Uniform', 'Quiet Utility', 'High-Low Contrast'] },
-  work:     { label: 'Work',      targetFormality: 2.5, titles: ['Soft Tailoring', 'Tonal Boardroom', 'Sharp Architectural'] },
-  weekend:  { label: 'Weekend',   targetFormality: 1.2, titles: ['Off-Duty Classic', 'Relaxed Tonal', 'Elevated Casual'] },
-  nightout: { label: 'Night Out', targetFormality: 2.7, titles: ['After-Hours Tailored', 'Nocturne Monochrome', 'Textured Evening'] }
+  everyday: { label: 'Everyday',  targetFormality: 1.3, titles: ['The Modern Uniform', 'Quiet Utility', 'Easy Everyday'] },
+  work:     { label: 'Work',      targetFormality: 1.5, titles: ['WFH Smart Casual', 'Desk-to-Call', 'Relaxed Polish'] },
+  weekend:  { label: 'Weekend',   targetFormality: 1.1, titles: ['Off-Duty Classic', 'Relaxed Tonal', 'Elevated Casual'] },
+  nightout: { label: 'Night Out', targetFormality: 2.2, titles: ['Smart Evening', 'Nocturne Monochrome', 'Textured Night Out'] }
 };
 
 const LOOK_BIASES = ['classic', 'tonal', 'contrast'];
@@ -402,6 +402,33 @@ function recentlyWornSet(wearLog) {
 
 function needsLayer(weather) {
   return weather.tempF <= 66 || weather.condition === 'rain' || weather.condition === 'windy' || weather.condition === 'cold';
+}
+
+function isTailoredJacket(item) {
+  return Boolean(item && item.category === 'layer' && (item.silhouette === 'blazer' || /\b(suit|tuxedo|blazer)\b/i.test(item.name || '')));
+}
+
+function isTuxedoOrBlackTie(item) {
+  return Boolean(item && /\b(tuxedo|bow tie)\b/i.test(item.name || ''));
+}
+
+function filterAutoPool(pool, slot, occasion) {
+  if (!pool.length) return pool;
+  // Never auto-pick tuxedo / bow tie (manual swap only for formal events)
+  const nonBlackTie = pool.filter(i => !isTuxedoOrBlackTie(i));
+  if (nonBlackTie.length) pool = nonBlackTie;
+
+  // WFH & casual lifestyle: keep suit jackets / blazers out of everyday, work, and weekend auto-picks
+  if (slot === 'layer' && occasion !== 'nightout') {
+    const casualLayers = pool.filter(i => !isTailoredJacket(i));
+    if (casualLayers.length) return casualLayers;
+  }
+  // Keep formal dress trousers out of everyday & weekend auto-picks
+  if (slot === 'bottom' && (occasion === 'everyday' || occasion === 'weekend')) {
+    const casualBottoms = pool.filter(i => (i.formality || 2) < 3);
+    if (casualBottoms.length) return casualBottoms;
+  }
+  return pool;
 }
 
 function scoreCandidate(item, context) {
@@ -432,8 +459,15 @@ function scoreCandidate(item, context) {
 
   const fDiff = Math.abs((item.formality || 2) - occ.targetFormality);
   score += Math.max(-2.5, 2.5 - fDiff * 1.8);
-  if ((occasion === 'work' || occasion === 'nightout') && item.silhouette === 'shorts') score -= 6.0;
+  if (occasion === 'nightout' && item.silhouette === 'shorts') score -= 6.0;
   if (occasion === 'nightout' && (COLOR_MAP[item.color] || {}).dark) score += 1.1;
+
+  // Suit jackets / blazers & formalwear are rare-occasion pieces
+  if (isTailoredJacket(item)) {
+    score -= occasion === 'nightout' ? 3.0 : 8.0;
+  }
+  if (isTuxedoOrBlackTie(item)) score -= 8.0;
+  if (occasion === 'work' && (item.formality || 2) >= 3) score -= 2.5;
 
   const others = Object.values(outfit.slots).filter(Boolean).filter(o => o.category !== item.category);
   for (const other of others) {
@@ -563,7 +597,7 @@ function generateOutfit(lookIndex, occasion, weather, items, wearLog, usedInOthe
 
   for (const slot of ['bottom', 'top', 'layer', 'shoes', 'accessory'].filter(s => slotOrder.includes(s))) {
     if (outfit.slots[slot]) continue;
-    const pool = items.filter(i => i.category === slot);
+    const pool = filterAutoPool(items.filter(i => i.category === slot), slot, occasion);
     if (!pool.length) continue;
     outfit.slots[slot] = weightedPick(pool.map(candidate => ({
       item: candidate,
@@ -696,7 +730,7 @@ function applyDailyTogglesToAllLooks() {
     const updated = { ...look, showLayer, showAcc, slots: nextSlots, locked: nextLocked };
     for (const s of slotOrder) {
       if (!updated.slots[s]) {
-        const pool = state.items.filter(i => i.category === s);
+        const pool = filterAutoPool(state.items.filter(i => i.category === s), s, state.occasion);
         if (pool.length) {
           updated.slots[s] = weightedPick(pool.map(candidate => ({
             item: candidate,
