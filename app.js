@@ -871,11 +871,15 @@ function renderToday() {
   }).join('');
 
   const activeItems = slotOrder.map(s => look.slots[s]).filter(Boolean);
-  const colorBarHtml = activeItems.map(it => `<div class="color-bar-seg" style="background:${(COLOR_MAP[it.color] || COLOR_PALETTE[0]).hex};"></div>`).join('');
-  const colorNamesHtml = activeItems.map(it => {
+  const colorStoryHtml = activeItems.map(it => {
     const c = COLOR_MAP[it.color] || COLOR_PALETTE[0];
-    return `<span>${c.name}</span>`;
-  }).join(' · ');
+    return `
+      <div class="color-story-item">
+        <div class="color-bar-seg" style="background:${c.hex};"></div>
+        <div class="color-seg-label" title="${c.name}">${c.name}</div>
+      </div>
+    `;
+  }).join('');
 
   const creditsHtml = slotOrder.map((s, idx) => {
     const it = look.slots[s];
@@ -927,8 +931,9 @@ function renderToday() {
 
           <div class="color-story">
             <div class="micro-heading">Color Story</div>
-            <div class="color-bar">${colorBarHtml}</div>
-            <div class="color-names">${colorNamesHtml}</div>
+            <div class="color-story-grid" style="--cols:${Math.max(1, activeItems.length)};">
+              ${colorStoryHtml}
+            </div>
           </div>
 
           <div class="credits-list">
