@@ -42,8 +42,10 @@
     <!-- iPad Top Section Navigation -->
     <nav class="tablet-nav" aria-label="Primary sections">
       <button class="tablet-nav-btn active" data-tab="today">Today</button>
-      <button class="tablet-nav-btn" data-tab="closet">The Capsule</button>
-      <button class="tablet-nav-btn" data-tab="saved">Bookmarked &amp; Worn</button>
+      <button class="tablet-nav-btn" data-tab="closet">Wardrobe</button>
+      <button class="tablet-nav-btn" data-tab="saved">Bookmarked</button>
+      <button class="tablet-nav-btn" data-tab="worn">Worn</button>
+      <button class="tablet-nav-btn" data-tab="additions">Next Additions</button>
     </nav>
 
     <!-- Main Content -->
@@ -64,15 +66,15 @@
         <article class="editorial-spread" id="editorialSpread"></article>
 
         <div class="editorial-notice" id="demoBanner" style="display:none;">
-          <span>Viewing curated starter capsule. Upload your downloaded wardrobe photos to replace them.</span>
+          <span>Viewing curated starter wardrobe. Upload your downloaded photos to replace them.</span>
           <button class="btn btn-primary" style="flex:0;padding:8px 12px;" id="bannerUploadBtn">+ Upload</button>
         </div>
       </section>
 
-      <!-- THE CAPSULE -->
+      <!-- WARDROBE -->
       <section class="view-section" id="view-closet">
         <div class="section-head">
-          <h2 class="section-title">The Capsule</h2>
+          <h2 class="section-title">Wardrobe</h2>
           <button class="btn btn-primary" style="flex:0;padding:8px 14px;" id="closetAddBtn">+ Add Photos</button>
         </div>
 
@@ -81,52 +83,69 @@
             <button class="occasion-tab active" data-cat="all">All</button>
             <button class="occasion-tab" data-cat="top">Tops</button>
             <button class="occasion-tab" data-cat="bottom">Bottoms</button>
-            <button class="occasion-tab" data-cat="layer">Layers</button>
-            <button class="occasion-tab" data-cat="shoes">Footwear</button>
+            <button class="occasion-tab" data-cat="layer">Outerwear</button>
+            <button class="occasion-tab" data-cat="shoes">Shoes</button>
             <button class="occasion-tab" data-cat="accessory">Accessories</button>
           </div>
         </div>
 
         <div class="closet-toolbar">
-          <button class="hairline-chip" id="toggleGapsBtn">Show Next to Add</button>
           <button class="hairline-chip" id="exportJsonBtn">Export JSON</button>
           <button class="hairline-chip" id="importJsonBtn">Import JSON</button>
           <button class="hairline-chip" id="clearDemoBtn" style="color:var(--oxblood);border-color:rgba(158,42,34,0.4);display:none;">Clear Starter Pieces</button>
           <button class="hairline-chip" id="restoreDemoBtn" style="display:none;">Restore Starter</button>
         </div>
 
-        <div class="gap-panel" id="gapPanel" style="display:none;"></div>
-
         <div class="closet-grid" id="closetGrid"></div>
       </section>
 
-      <!-- BOOKMARKED & WORN -->
+      <!-- BOOKMARKED -->
       <section class="view-section" id="view-saved">
         <div class="section-head">
           <h2 class="section-title">Bookmarked</h2>
         </div>
         <div class="saved-grid" id="savedList"></div>
+      </section>
 
-        <div class="section-head" style="margin-top:10px;">
-          <h2 class="section-title" style="font-size:20px;">Worn</h2>
+      <!-- WORN -->
+      <section class="view-section" id="view-worn">
+        <div class="section-head">
+          <h2 class="section-title">Worn</h2>
         </div>
         <div class="saved-grid" id="wearLogList"></div>
+      </section>
+
+      <!-- NEXT ADDITIONS -->
+      <section class="view-section" id="view-additions">
+        <div class="section-head">
+          <h2 class="section-title">Next Additions</h2>
+          <span style="font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--ink-muted);">Ranked by Capsule Compatibility</span>
+        </div>
+        <div class="gap-grid" id="additionsGrid"></div>
       </section>
     </main>
 
     <!-- Phone Bottom Navigation (Pixel 10 Pro) -->
     <nav class="bottom-nav" aria-label="Mobile navigation">
       <button class="nav-btn active" data-tab="today">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
         <span>Today</span>
       </button>
       <button class="nav-btn" data-tab="closet">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7l7 4.5a1.5 1.5 0 0 1-.82 2.75H4.82A1.5 1.5 0 0 1 4 11.5L11 7V5.73A2 2 0 0 1 12 2Z"/><path d="M5 14.5v5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-5"/></svg>
-        <span>The Capsule</span>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7l7 4.5a1.5 1.5 0 0 1-.82 2.75H4.82A1.5 1.5 0 0 1 4 11.5L11 7V5.73A2 2 0 0 1 12 2Z"/><path d="M5 14.5v5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-5"/></svg>
+        <span>Wardrobe</span>
       </button>
       <button class="nav-btn" data-tab="saved">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z"/></svg>
-        <span>Bookmarked</span>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z"/></svg>
+        <span>Saved</span>
+      </button>
+      <button class="nav-btn" data-tab="worn">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+        <span>Worn</span>
+      </button>
+      <button class="nav-btn" data-tab="additions">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+        <span>Next</span>
       </button>
     </nav>
   </div>

@@ -837,7 +837,7 @@ function renderToday() {
   }
 
   const slotOrder = getActiveSlotOrder(state.weather, look.showLayer, look.showAcc);
-  const slotLabels = { accessory: 'Accessory', layer: 'Outer Layer', top: 'Top', bottom: 'Bottom', shoes: 'Footwear' };
+  const slotLabels = { accessory: 'Accessory', layer: 'Outerwear', top: 'Top', bottom: 'Bottom', shoes: 'Shoes' };
   const warmthLabels = { light: 'Light', mid: 'Mid', heavy: 'Heavy' };
 
   const silhouetteSvg = `
@@ -936,7 +936,7 @@ function renderToday() {
           <blockquote class="edit-pullquote">${escapeHtml(look.note)}</blockquote>
 
           <div class="edit-toggles">
-            <button class="hairline-chip" id="toggleLayerChip">${hasLayer ? '− Remove Layer' : '+ Add Outer Layer'}</button>
+            <button class="hairline-chip" id="toggleLayerChip">${hasLayer ? '− Remove Outerwear' : '+ Add Outerwear'}</button>
             <button class="hairline-chip" id="toggleAccChip">${hasAcc ? '− Remove Accessory' : '+ Add Accessory'}</button>
           </div>
 
@@ -1116,42 +1116,29 @@ function computeNextBestPieces(items) {
     return { rec, compatPct, priority, why };
   });
 
-  return scored.sort((a, b) => b.priority - a.priority).slice(0, 4);
+  return scored.sort((a, b) => b.priority - a.priority).slice(0, 6);
 }
 
-function renderGapPanel() {
-  const panel = document.getElementById('gapPanel');
-  const btn = document.getElementById('toggleGapsBtn');
-  if (!panel || !btn) return;
+function renderNextAdditions() {
+  const grid = document.getElementById('additionsGrid');
+  if (!grid) return;
 
-  btn.classList.toggle('active', state.showGaps);
-  btn.textContent = state.showGaps ? 'Hide Next to Add' : 'Show Next to Add';
-
-  if (!state.showGaps) {
-    panel.style.display = 'none';
+  const recs = computeNextBestPieces(state.items);
+  if (!recs.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">Your wardrobe already covers every core capsule archetype.</div>`;
     return;
   }
 
-  const recs = computeNextBestPieces(state.items);
-  panel.style.display = 'block';
-  panel.innerHTML = `
-    <div class="gap-panel-head">
-      <h3 class="gap-panel-title">Next Best Additions</h3>
-      <span style="font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--ink-muted);">Ranked by Capsule Compatibility</span>
+  grid.innerHTML = recs.map((r, idx) => `
+    <div class="gap-card">
+      <div class="gap-thumb">${renderGarmentSVG(r.rec)}</div>
+      <div class="gap-body">
+        <div class="gap-kicker">0${idx + 1} · Pairs with ${r.compatPct}% of Wardrobe</div>
+        <div class="gap-name">${escapeHtml(r.rec.name)}</div>
+        <p class="gap-why">${escapeHtml(r.why)}</p>
+      </div>
     </div>
-    <div class="gap-grid">
-      ${recs.map((r, idx) => `
-        <div class="gap-card">
-          <div class="gap-thumb">${renderGarmentSVG(r.rec)}</div>
-          <div class="gap-body">
-            <div class="gap-kicker">0${idx + 1} · Pairs with ${r.compatPct}% of Closet</div>
-            <div class="gap-name">${escapeHtml(r.rec.name)}</div>
-            <p class="gap-why">${escapeHtml(r.why)}</p>
-          </div>
-        </div>
-      `).join('')}
-    </div>
-  `;
+  `).join('');
 }
 
 function renderCloset() {
@@ -1163,8 +1150,6 @@ function renderCloset() {
   document.getElementById('clearDemoBtn').style.display = hasDemo ? 'inline-flex' : 'none';
   document.getElementById('restoreDemoBtn').style.display = !hasDemo ? 'inline-flex' : 'none';
 
-  renderGapPanel();
-
   const filtered = state.closetFilter === 'all' ? state.items : state.items.filter(i => i.category === state.closetFilter);
   const grid = document.getElementById('closetGrid');
 
@@ -1173,7 +1158,7 @@ function renderCloset() {
     return;
   }
 
-  const catNames = { top: 'Top', bottom: 'Bottom', layer: 'Layer', shoes: 'Footwear', accessory: 'Accessory' };
+  const catNames = { top: 'Top', bottom: 'Bottom', layer: 'Outerwear', shoes: 'Shoes', accessory: 'Accessory' };
   grid.innerHTML = filtered.map((item, idx) => {
     const col = COLOR_MAP[item.color] || COLOR_PALETTE[0];
     return `
@@ -1463,7 +1448,8 @@ function switchTab(tab) {
   document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('.view-section').forEach(s => s.classList.toggle('active', s.id === `view-${tab}`));
   if (tab === 'closet') renderCloset();
-  if (tab === 'saved') renderSaved();
+  if (tab === 'saved' || tab === 'worn') renderSaved();
+  if (tab === 'additions') renderNextAdditions();
 }
 
 function wireEvents() {
@@ -1517,11 +1503,6 @@ function wireEvents() {
   });
 
   document.getElementById('closeEditSheet').addEventListener('click', () => document.getElementById('editItemSheetBackdrop').classList.remove('open'));
-
-  document.getElementById('toggleGapsBtn').addEventListener('click', () => {
-    state.showGaps = !state.showGaps;
-    renderGapPanel();
-  });
 
   document.getElementById('clearDemoBtn').addEventListener('click', async () => {
     state.items = state.items.filter(i => !i.isDemo);
