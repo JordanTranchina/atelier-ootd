@@ -2345,3 +2345,17 @@ body {
     transform: translateX(-50%) translateY(0);
   }
 }
+
+.warmth-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  vertical-align: middle;
+}
+.warmth-light { color: #C88A2E; }
+.warmth-heavy { color: #4E7FA8; }
+.warmth-mid { color: var(--ink-muted); }
+.tag-chip.selected .warmth-light { color: #F5C469; }
+.tag-chip.selected .warmth-heavy { color: #8EC5F0; }
+.tag-chip.selected .warmth-mid { color: #FFFFFF; }
