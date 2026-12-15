@@ -294,9 +294,11 @@ body {
   background: none;
   border: none;
   min-height: 44px;
-  padding: 0;
+  min-width: 44px;
+  padding: 0 4px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   font-family: var(--sans);
   font-size: 12px;
   font-weight: 600;
@@ -666,9 +668,21 @@ body {
 
 .tier-accessory .tile-caption {
   flex: 1;
+  min-height: 44px;
+  justify-content: center;
   background: transparent;
   border-top: none;
   padding: 0;
+}
+
+/* Balance flat-lay grid when shoes slot is absent */
+@media (max-width: 759px) {
+  .mannequin-stack:not(:has(.tier-shoes)) .tier-bottom {
+    grid-column: 1 / -1;
+  }
+  .mannequin-stack:not(:has(.tier-shoes)) .tier-bottom .garment-frame {
+    height: 168px;
+  }
 }
 
 .tier-accessory .tile-lock-btn {
@@ -1489,7 +1503,8 @@ body {
   .edit-toggles .hairline-chip { min-height: 36px; padding: 6px 12px; border-radius: var(--radius-xs); }
   .color-story { display: block; }
   .credits-list { padding: 12px 18px; border-top: none; border-bottom: 1px solid var(--rule); }
-  .edit-actions { padding: 14px 18px 16px; }
+  .edit-actions { padding: 14px 18px 16px; flex-wrap: wrap; }
+  .edit-actions .btn { padding: 0 12px; min-width: 0; }
   .btn-label-short { display: none; }
   .btn-label-full { display: inline; }
 
