@@ -1049,15 +1049,21 @@ function renderToday() {
   });
 
   document.getElementById('saveLookBtn').addEventListener('click', async () => {
+    const activePieces = ['accessory', 'layer', 'top', 'bottom', 'shoes']
+      .map(s => look.slots[s])
+      .filter(Boolean);
     const snapshot = {
       id: 'saved-' + Date.now(), title: look.title, occasion: state.occasion,
       weatherLabel: `${formatTemp(state.weather.tempF)} · ${(WEATHER_CONDS[state.weather.condition] || WEATHER_CONDS.cloudy).short}`,
-      note: look.note, itemIds: slotOrder.map(s => look.slots[s] && look.slots[s].id).filter(Boolean), ts: Date.now()
+      note: look.note,
+      itemIds: activePieces.map(p => p.id),
+      items: activePieces.map(p => ({ id: p.id, name: p.name, category: p.category, color: p.color, image: p.image })),
+      ts: Date.now()
     };
     state.savedLooks.unshift(snapshot);
     await DB.set('savedLooks', state.savedLooks);
     SUPA.upsertSavedLook(snapshot).catch(() => {});
-    showToast('Saved');
+    showToast(`Saved ${activePieces.length}-piece pairing`);
     renderSaved();
   });
 
@@ -1549,13 +1555,14 @@ function renderSaved() {
     savedEl.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">No saved looks yet. Tap <strong>Save</strong> on any look in Today.</div>`;
   } else {
     savedEl.innerHTML = state.savedLooks.map(s => {
-      const pieces = (s.itemIds || []).map(id => byId[id]).filter(Boolean);
+      const snapById = Object.fromEntries((s.items || []).map(i => [i.id, i]));
+      const pieces = (s.itemIds || []).map(id => byId[id] || snapById[id]).filter(Boolean);
       return `
         <div class="saved-plate">
           <div class="saved-plate-head">
             <div>
               <div class="saved-plate-title">${escapeHtml(s.title)}</div>
-              <div style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--ink-muted);margin-top:2px;">${escapeHtml(s.weatherLabel || '')}</div>
+              <div style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--ink-muted);margin-top:2px;">${escapeHtml(s.weatherLabel || '')} · ${pieces.length} pieces</div>
             </div>
             <div style="display:flex;gap:6px;">
               <button class="hairline-chip" data-load-saved="${s.id}">Load</button>
@@ -1563,9 +1570,10 @@ function renderSaved() {
             </div>
           </div>
           <div class="saved-strip">
-            ${pieces.map(p => `<div class="saved-thumb">${renderItemVisual(p)}</div>`).join('')}
+            ${pieces.map(p => `<div class="saved-thumb" title="${escapeHtml(p.name)}">${renderItemVisual(p)}</div>`).join('')}
           </div>
-          <div style="font-family:var(--serif);font-style:italic;font-size:13px;color:var(--ink-soft);">${escapeHtml(s.note || '')}</div>
+          <div style="font-size:12px;color:var(--ink-soft);margin-bottom:6px;line-height:1.45;">${pieces.map(p => escapeHtml(p.name)).join(' · ')}</div>
+          <div style="font-family:var(--serif);font-style:italic;font-size:13px;color:var(--ink-muted);">${escapeHtml(s.note || '')}</div>
         </div>
       `;
     }).join('');
@@ -1585,7 +1593,8 @@ function renderSaved() {
         const saved = state.savedLooks.find(x => x.id === btn.dataset.loadSaved);
         if (!saved) return;
         const slots = {};
-        saved.itemIds.forEach(id => { const it = byId[id]; if (it) slots[it.category] = it; });
+        const snapById = Object.fromEntries((saved.items || []).map(i => [i.id, i]));
+        (saved.itemIds || []).forEach(id => { const it = byId[id] || snapById[id]; if (it) slots[it.category] = it; });
         state.looks[0] = {
           id: 'look-1', title: saved.title, bias: 'classic', slots, locked: {},
           showLayer: !!slots.layer, showAcc: !!slots.accessory,
