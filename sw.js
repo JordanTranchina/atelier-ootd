@@ -1,4 +1,4 @@
-const CACHE_NAME = 'atelier-gq-v6';
+const CACHE_NAME = 'atelier-gq-v7';
 const ASSETS = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.json'];
 
 self.addEventListener('install', (event) => {
