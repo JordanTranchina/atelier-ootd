@@ -305,14 +305,15 @@ body {
 }
 
 .look-option {
-  background: transparent;
+  background: var(--paper-elevated);
+  color: var(--ink);
   border: none;
   border-right: 1px solid var(--rule);
-  padding: 10px 10px 11px;
+  padding: 11px 12px 12px;
   text-align: left;
   cursor: pointer;
   position: relative;
-  transition: background 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .look-option:last-child { border-right: none; }
@@ -329,7 +330,8 @@ body {
   justify-content: space-between;
   font-family: var(--mono);
   font-size: 10px;
-  letter-spacing: 0.08em;
+  font-weight: 600;
+  letter-spacing: 0.1em;
   color: var(--oxblood);
   margin-bottom: 3px;
 }
@@ -341,11 +343,16 @@ body {
 .look-option-name {
   font-family: var(--serif);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.2;
+  color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.look-option.active .look-option-name {
+  color: var(--paper);
 }
 
 .look-option-swatches {
@@ -658,6 +665,95 @@ body {
 .hairline-chip:hover {
   border-color: var(--ink);
   color: var(--ink);
+}
+
+.hairline-chip.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+/* Next-to-Add Capsule Recommendations */
+.gap-panel {
+  border: 1px solid var(--ink);
+  background: var(--paper-elevated);
+  padding: 16px;
+  margin-bottom: 18px;
+}
+
+.gap-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 14px;
+}
+
+.gap-panel-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.gap-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 760px) {
+  .gap-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+.gap-card {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.gap-thumb {
+  width: 68px;
+  height: 76px;
+  background: var(--studio);
+  border: 1px solid var(--rule);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  flex-shrink: 0;
+}
+
+.gap-thumb svg { width: 100%; height: 100%; object-fit: contain; }
+
+.gap-body { flex: 1; min-width: 0; }
+
+.gap-kicker {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--oxblood);
+  font-weight: 600;
+}
+
+.gap-name {
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 2px 0 4px;
+}
+
+.gap-why {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+  margin: 0;
 }
 
 /* Color Story Bar */

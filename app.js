@@ -729,6 +729,7 @@ const state = {
   occasion: 'everyday',
   activeLookIdx: 0,
   closetFilter: 'all',
+  showGaps: false,
   unit: 'F',
   weather: { tempF: 58, condition: 'cloudy', city: 'New York', isManual: false },
   items: [],
@@ -784,8 +785,22 @@ function renderMasthead() {
   document.getElementById('syncPillLabel').textContent = signedIn ? 'Synced' : 'Sync';
 }
 
+function isWeekendToday() {
+  const day = new Date().getDay();
+  return day === 0 || day === 6;
+}
+
 function renderToday() {
+  const weekendAllowed = isWeekendToday();
+  if (!weekendAllowed && state.occasion === 'weekend') {
+    state.occasion = 'everyday';
+    generateAllThreeLooks(false);
+  }
+
   document.querySelectorAll('#occasionTabs .occasion-tab').forEach(btn => {
+    if (btn.dataset.occasion === 'weekend') {
+      btn.style.display = weekendAllowed ? '' : 'none';
+    }
     btn.classList.toggle('active', btn.dataset.occasion === state.occasion);
   });
 
@@ -798,7 +813,6 @@ function renderToday() {
       <button class="look-option ${idx === state.activeLookIdx ? 'active' : ''}" data-look-idx="${idx}">
         <div class="look-option-num">
           <span>NO. 0${idx + 1}</span>
-          <span>${look.matchScore}%</span>
         </div>
         <div class="look-option-name">${escapeHtml(look.title)}</div>
         <div class="look-option-swatches">
@@ -898,14 +912,12 @@ function renderToday() {
   const hasLayer = slotOrder.includes('layer');
   const hasAcc = slotOrder.includes('accessory');
   const lockedCount = Object.values(look.locked).filter(Boolean).length;
-  const occLabel = (OCCASION_TARGETS[state.occasion] || OCCASION_TARGETS.everyday).label;
 
   spread.innerHTML = `
     <div class="spread-grid">
       <div class="mannequin-plate">
         <span class="plate-crop tl"></span><span class="plate-crop tr"></span>
         <span class="plate-crop bl"></span><span class="plate-crop br"></span>
-        <span class="plate-meta-tl">PLATE 0${state.activeLookIdx + 1} · ${occLabel}</span>
         <span class="plate-meta-tr">${formatTemp(state.weather.tempF)} · ${(WEATHER_CONDS[state.weather.condition] || WEATHER_CONDS.cloudy).short}</span>
         <div class="mannequin-silhouette">${silhouetteSvg}</div>
         <div class="mannequin-stack">${tiersHtml}</div>
@@ -917,7 +929,6 @@ function renderToday() {
           <div class="edit-header">
             <div class="edit-kicker">
               <span>THE DAILY EDIT · LOOK 0${state.activeLookIdx + 1}</span>
-              <span>${look.matchScore}% HARMONY</span>
             </div>
             <h2 class="edit-headline">${escapeHtml(look.title)}</h2>
           </div>
@@ -1022,6 +1033,127 @@ function renderToday() {
   document.getElementById('demoBanner').style.display = state.items.some(i => i.isDemo) ? 'flex' : 'none';
 }
 
+const CAPSULE_RECOMMENDATIONS = [
+  { id: 'rec-1', name: 'Midnight Unstructured Blazer', category: 'layer', silhouette: 'blazer', color: 'navy', warmth: 'mid', formality: 3, rainSafe: false, pitch: 'Bridges everyday tees and smart-casual trousers into effortless evening or office tailoring.' },
+  { id: 'rec-2', name: 'Heather Gray Merino Crewneck', category: 'top', silhouette: 'knit', color: 'gray', warmth: 'mid', formality: 2, rainSafe: false, pitch: 'A soft cool neutral that layers cleanly under dark coats or stands alone over denim and chinos.' },
+  { id: 'rec-3', name: 'Ecru Heavyweight Oxford Shirt', category: 'top', silhouette: 'oxford', color: 'cream', warmth: 'mid', formality: 2, rainSafe: false, pitch: 'Warmer and more textured than stark white—works dressed up under tailoring or open over a tee.' },
+  { id: 'rec-4', name: 'Oxblood Fine-Gauge Sweater', category: 'top', silhouette: 'knit', color: 'burgundy', warmth: 'heavy', formality: 2, rainSafe: false, pitch: 'Adds a rich, low-key accent that elevates charcoal, navy, and stone neutrals immediately.' },
+  { id: 'rec-5', name: 'Camel Tailored Wool Overcoat', category: 'layer', silhouette: 'trench', color: 'camel', warmth: 'heavy', formality: 3, rainSafe: false, pitch: 'The highest-leverage cold-weather statement coat—sharpens monochrome and denim outfits alike.' },
+  { id: 'rec-6', name: 'Sand Tailored Linen Trousers', category: 'bottom', silhouette: 'trousers', color: 'tan', warmth: 'light', formality: 2, rainSafe: false, pitch: 'Unlocks warm-weather smart casual looks without dropping down to shorts.' },
+  { id: 'rec-7', name: 'Espresso Leather Derby Shoes', category: 'shoes', silhouette: 'derby', color: 'brown', warmth: 'mid', formality: 3, rainSafe: true, pitch: 'All-weather dress-casual footwear that grounds tailored trousers and dark denim in rain.' },
+  { id: 'rec-8', name: 'Stone Waxed Chore Jacket', category: 'layer', silhouette: 'overshirt', color: 'stone', warmth: 'mid', formality: 1, rainSafe: true, pitch: 'Light-toned rain-ready outerwear that breaks up dark-heavy rotations.' },
+  { id: 'rec-9', name: 'Midnight Pleated Wool Trousers', category: 'bottom', silhouette: 'trousers', color: 'navy', warmth: 'mid', formality: 3, rainSafe: false, pitch: 'Versatile tailored anchor that pairs with cream, gray, camel, and crisp white tops.' },
+  { id: 'rec-10', name: 'Sienna Textured Overshirt', category: 'layer', silhouette: 'overshirt', color: 'terracotta', warmth: 'mid', formality: 1, rainSafe: false, pitch: 'Brings warm editorial character to neutral denim, ecru, and olive staples.' },
+  { id: 'rec-11', name: 'Optic White Minimalist Sneakers', category: 'shoes', silhouette: 'sneaker', color: 'white', warmth: 'light', formality: 1, rainSafe: false, pitch: 'The foundational everyday sneaker that pairs cleanly with nearly every casual and smart-casual bottom.' },
+  { id: 'rec-12', name: 'Obsidian Suede Chelsea Boots', category: 'shoes', silhouette: 'boot', color: 'black', warmth: 'heavy', formality: 2, rainSafe: true, pitch: 'Sleek cool-weather boot that works from rain commutes straight into night-out looks.' }
+];
+
+function computeNextBestPieces(items) {
+  const realCount = items.length;
+  const catCounts = { top: 0, bottom: 0, layer: 0, shoes: 0, accessory: 0 };
+  let hasRainLayer = false, hasRainShoes = false, hasHeavyLayer = false, hasSharpBottom = false;
+
+  items.forEach(it => {
+    if (catCounts[it.category] !== undefined) catCounts[it.category]++;
+    if (it.category === 'layer' && it.rainSafe) hasRainLayer = true;
+    if (it.category === 'shoes' && it.rainSafe) hasRainShoes = true;
+    if (it.category === 'layer' && it.warmth === 'heavy') hasHeavyLayer = true;
+    if (it.category === 'bottom' && it.formality >= 3) hasSharpBottom = true;
+  });
+
+  // Filter out candidates very similar to something already in the closet
+  const candidates = CAPSULE_RECOMMENDATIONS.filter(rec => {
+    const duplicate = items.some(it =>
+      it.category === rec.category &&
+      it.color === rec.color &&
+      (it.silhouette === rec.silhouette || Math.abs((it.formality || 2) - rec.formality) === 0)
+    );
+    return !duplicate;
+  });
+
+  const scored = candidates.map(rec => {
+    const otherCatItems = items.filter(it => it.category !== rec.category);
+    const compatible = [];
+
+    for (const it of otherCatItems) {
+      const cScore = colorPairScore(rec.color, it.color, rec.category, it.category);
+      const fSpread = Math.abs(rec.formality - (it.formality || 2));
+      if (cScore >= 0.7 && fSpread <= 1) compatible.push(it);
+    }
+
+    const compatPct = otherCatItems.length
+      ? Math.round((compatible.length / otherCatItems.length) * 100)
+      : 90;
+
+    let priority = compatPct;
+    const reasons = [];
+
+    if (realCount > 0) {
+      reasons.push(`Pairs with ${compatPct}% of your current capsule`);
+    }
+    if (rec.category === 'layer' && rec.rainSafe && !hasRainLayer) {
+      priority += 22;
+      reasons.push('fills your rain-ready outerwear gap');
+    } else if (rec.category === 'shoes' && rec.rainSafe && !hasRainShoes) {
+      priority += 22;
+      reasons.push('adds missing wet-weather footwear');
+    } else if (rec.category === 'layer' && rec.warmth === 'heavy' && !hasHeavyLayer) {
+      priority += 18;
+      reasons.push('covers cold-weather layering');
+    } else if (rec.category === 'bottom' && rec.formality === 3 && !hasSharpBottom) {
+      priority += 18;
+      reasons.push('unlocks sharper Work & Night Out looks');
+    } else if ((catCounts[rec.category] || 0) < 2) {
+      priority += 16;
+      reasons.push(`strengthens your light ${rec.category} rotation`);
+    }
+
+    const sampleNames = compatible.slice(0, 2).map(x => x.name);
+    const why = sampleNames.length
+      ? `${reasons.join(' and ')} — works immediately with ${sampleNames.join(' & ')}. ${rec.pitch}`
+      : `${reasons.join(' and ')}. ${rec.pitch}`;
+
+    return { rec, compatPct, priority, why };
+  });
+
+  return scored.sort((a, b) => b.priority - a.priority).slice(0, 4);
+}
+
+function renderGapPanel() {
+  const panel = document.getElementById('gapPanel');
+  const btn = document.getElementById('toggleGapsBtn');
+  if (!panel || !btn) return;
+
+  btn.classList.toggle('active', state.showGaps);
+  btn.textContent = state.showGaps ? 'Hide Next to Add' : 'Show Next to Add';
+
+  if (!state.showGaps) {
+    panel.style.display = 'none';
+    return;
+  }
+
+  const recs = computeNextBestPieces(state.items);
+  panel.style.display = 'block';
+  panel.innerHTML = `
+    <div class="gap-panel-head">
+      <h3 class="gap-panel-title">Next Best Additions</h3>
+      <span style="font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--ink-muted);">Ranked by Capsule Compatibility</span>
+    </div>
+    <div class="gap-grid">
+      ${recs.map((r, idx) => `
+        <div class="gap-card">
+          <div class="gap-thumb">${renderGarmentSVG(r.rec)}</div>
+          <div class="gap-body">
+            <div class="gap-kicker">0${idx + 1} · Pairs with ${r.compatPct}% of Closet</div>
+            <div class="gap-name">${escapeHtml(r.rec.name)}</div>
+            <p class="gap-why">${escapeHtml(r.why)}</p>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
 function renderCloset() {
   document.querySelectorAll('#closetCategoryTabs .occasion-tab').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.cat === state.closetFilter);
@@ -1030,6 +1162,8 @@ function renderCloset() {
   const hasDemo = state.items.some(i => i.isDemo);
   document.getElementById('clearDemoBtn').style.display = hasDemo ? 'inline-flex' : 'none';
   document.getElementById('restoreDemoBtn').style.display = !hasDemo ? 'inline-flex' : 'none';
+
+  renderGapPanel();
 
   const filtered = state.closetFilter === 'all' ? state.items : state.items.filter(i => i.category === state.closetFilter);
   const grid = document.getElementById('closetGrid');
@@ -1383,6 +1517,11 @@ function wireEvents() {
   });
 
   document.getElementById('closeEditSheet').addEventListener('click', () => document.getElementById('editItemSheetBackdrop').classList.remove('open'));
+
+  document.getElementById('toggleGapsBtn').addEventListener('click', () => {
+    state.showGaps = !state.showGaps;
+    renderGapPanel();
+  });
 
   document.getElementById('clearDemoBtn').addEventListener('click', async () => {
     state.items = state.items.filter(i => !i.isDemo);
