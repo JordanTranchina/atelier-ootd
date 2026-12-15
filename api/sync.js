@@ -1,23 +1,23 @@
-import { list, put, del } from '@vercel/blob';
+import { get, put, del } from '@vercel/blob';
 
 const STATE_PATH = 'state/atelier-state.json';
 
 async function readState() {
-  const { blobs } = await list({ prefix: STATE_PATH, limit: 1 });
-  const match = blobs.find(b => b.pathname === STATE_PATH);
-  if (!match) {
-    return {
-      owner: process.env.ATELIER_OWNER_EMAIL || 'jordan12522@gmail.com',
-      updatedAt: Date.now(),
-      wardrobeItems: [],
-      savedLooks: [],
-      wearLogs: [],
-      dailyToggles: null
-    };
-  }
-  const res = await fetch(`${match.url}?t=${Date.now()}`, { cache: 'no-store' });
-  if (!res.ok) throw new Error('Failed to load wardrobe state');
-  return await res.json();
+  try {
+    const result = await get(STATE_PATH, { access: 'public', useCache: false });
+    if (result && result.statusCode === 200) {
+      const text = await new Response(result.stream).text();
+      return JSON.parse(text);
+    }
+  } catch {}
+  return {
+    owner: process.env.ATELIER_OWNER_EMAIL || 'jordan12522@gmail.com',
+    updatedAt: Date.now(),
+    wardrobeItems: [],
+    savedLooks: [],
+    wearLogs: [],
+    dailyToggles: null
+  };
 }
 
 async function writeState(state) {
