@@ -780,6 +780,16 @@ function escapeHtml(str) {
   return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 }
 
+function renderWarmthIcon(warmth) {
+  if (warmth === 'light') {
+    return `<span class="warmth-icon warmth-light" title="Warm weather" aria-label="Warm weather"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2.5" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="21.5" y2="12"/><line x1="5.3" y1="5.3" x2="7.1" y2="7.1"/><line x1="16.9" y1="16.9" x2="18.7" y2="18.7"/><line x1="5.3" y1="18.7" x2="7.1" y2="16.9"/><line x1="16.9" y1="7.1" x2="18.7" y2="5.3"/></svg></span>`;
+  }
+  if (warmth === 'heavy') {
+    return `<span class="warmth-icon warmth-heavy" title="Cold weather" aria-label="Cold weather"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="2.5" x2="12" y2="21.5"/><line x1="3.8" y1="7.2" x2="20.2" y2="16.8"/><line x1="3.8" y1="16.8" x2="20.2" y2="7.2"/><polyline points="9.5 4.8 12 7.2 14.5 4.8"/><polyline points="9.5 19.2 12 16.8 14.5 19.2"/><polyline points="5 10.5 7.6 9.5 6.8 6.8"/><polyline points="19 13.5 16.4 14.5 17.2 17.2"/><polyline points="6.8 17.2 7.6 14.5 5 13.5"/><polyline points="17.2 6.8 16.4 9.5 19 10.5"/></svg></span>`;
+  }
+  return `<span class="warmth-icon warmth-mid" title="All-season (warm & cool)" aria-label="All-season"><svg viewBox="0 0 24 24" width="16" height="15" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><g stroke="#C88A2E"><path d="M11 8a4 4 0 0 0 0 8"/><line x1="11" y1="2.5" x2="11" y2="5"/><line x1="11" y1="19" x2="11" y2="21.5"/><line x1="2.5" y1="12" x2="5" y2="12"/><line x1="5.2" y1="5.2" x2="7" y2="7"/><line x1="5.2" y1="18.8" x2="7" y2="17"/></g><line x1="12.2" y1="3" x2="12.2" y2="21" stroke="currentColor" stroke-opacity="0.28" stroke-width="1.2"/><g stroke="#4E7FA8"><line x1="13.4" y1="12" x2="21.5" y2="12"/><line x1="13.4" y1="12" x2="19.5" y2="6.2"/><line x1="13.4" y1="12" x2="19.5" y2="17.8"/><polyline points="18.6 9.8 20.6 12 18.6 14.2"/><polyline points="16.5 6.5 18.2 7.4 18.8 5.6"/><polyline points="16.5 17.5 18.2 16.6 18.8 18.4"/></g></svg></span>`;
+}
+
 function renderItemVisual(item) {
   return item.image
     ? `<img src="${item.image}" alt="${escapeHtml(item.name)}" loading="lazy" />`
@@ -1618,7 +1628,7 @@ function renderCloset() {
             <span class="swatch-dot" style="background:${col.hex};"></span>
             <span>${col.name}</span>
             <span>·</span>
-            <span>${item.warmth}</span>
+            ${renderWarmthIcon(item.warmth)}
           </div>
         </div>
       </div>
@@ -1742,7 +1752,7 @@ function renderUploadQueue() {
       <div class="field-group" style="margin-bottom:8px;">
         <span class="field-label">Weight &amp; Weather</span>
         <div class="chip-row">
-          ${['light', 'mid', 'heavy'].map(w => `<button class="tag-chip q-warmth ${item.warmth === w ? 'selected' : ''}" data-val="${w}">${w}</button>`).join('')}
+          ${['light', 'mid', 'heavy'].map(w => `<button class="tag-chip q-warmth ${item.warmth === w ? 'selected' : ''}" data-val="${w}" title="${w === 'light' ? 'Warm' : w === 'heavy' ? 'Cold' : 'All-season'}">${renderWarmthIcon(w)}</button>`).join('')}
           <button class="tag-chip q-rain ${item.rainSafe ? 'selected' : ''}">Rain-Safe</button>
         </div>
       </div>
@@ -1793,7 +1803,7 @@ function openEditItemSheet(itemId) {
     <div class="field-group">
       <span class="field-label">Weight & Weather</span>
       <div class="chip-row" id="editWarmthChips">
-        ${['light', 'mid', 'heavy'].map(w => `<button class="tag-chip ${item.warmth === w ? 'selected' : ''}" data-val="${w}">${w}</button>`).join('')}
+        ${['light', 'mid', 'heavy'].map(w => `<button class="tag-chip ${item.warmth === w ? 'selected' : ''}" data-val="${w}" title="${w === 'light' ? 'Warm' : w === 'heavy' ? 'Cold' : 'All-season'}">${renderWarmthIcon(w)}</button>`).join('')}
         <button class="tag-chip ${item.rainSafe ? 'selected' : ''}" id="editRainChip">Rain-Safe</button>
       </div>
     </div>
