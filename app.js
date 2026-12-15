@@ -240,206 +240,92 @@ const DB = (() => {
 })();
 
 /* ==========================================================================
-   SUPABASE CLOUD SYNC (NATIVE REST + STORAGE + AUTH)
+   VERCEL BLOB CLOUD SYNC (CROSS-DEVICE SYNC FOR PIXEL & IPAD)
    ========================================================================== */
 const SUPA = (() => {
-  let url = '', anonKey = '', session = null;
+  let configured = false;
+  let ownerEmail = 'jordan12522@gmail.com';
 
-  function headers(extra = {}) {
-    const h = { 'apikey': anonKey, ...extra };
-    if (session && session.access_token) h['Authorization'] = `Bearer ${session.access_token}`;
-    return h;
-  }
-
-  function isConfigured() { return Boolean(url && anonKey); }
-  function isSignedIn() { return Boolean(isConfigured() && session && session.access_token && session.user); }
-  function getConfig() { return { url, anonKey, user: session ? session.user : null }; }
+  function isConfigured() { return configured; }
+  function isSignedIn() { return configured; }
+  function getConfig() { return { provider: 'vercel-blob', configured, user: configured ? { email: ownerEmail } : null }; }
 
   async function loadConfig() {
-    const saved = await DB.get('supabase_cfg', null);
-    if (saved) { url = (saved.url || '').replace(/\/$/, ''); anonKey = saved.anonKey || ''; }
-    session = await DB.get('supabase_session', null);
-
     if (location.protocol.startsWith('http')) {
       try {
-        const res = await fetch('/api/config');
+        const res = await fetch('/api/config', { cache: 'no-store' });
         if (res.ok) {
           const cfg = await res.json();
-          if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
-            url = cfg.supabaseUrl.replace(/\/$/, '');
-            anonKey = cfg.supabaseAnonKey;
-          }
+          configured = Boolean(cfg.configured);
+          if (cfg.owner) ownerEmail = cfg.owner;
         }
       } catch {}
     }
-
-    if (location.hash && location.hash.includes('access_token=')) {
-      const params = new URLSearchParams(location.hash.slice(1));
-      const access_token = params.get('access_token');
-      const refresh_token = params.get('refresh_token');
-      if (access_token && isConfigured()) {
-        try {
-          const userRes = await fetch(`${url}/auth/v1/user`, {
-            headers: { 'apikey': anonKey, 'Authorization': `Bearer ${access_token}` }
-          });
-          if (userRes.ok) {
-            session = { access_token, refresh_token, user: await userRes.json() };
-            await DB.set('supabase_session', session);
-            history.replaceState(null, '', location.pathname);
-          }
-        } catch {}
-      }
-    }
-  }
-
-  async function saveConfig(newUrl, newKey) {
-    url = (newUrl || '').trim().replace(/\/$/, '');
-    anonKey = (newKey || '').trim();
-    await DB.set('supabase_cfg', { url, anonKey });
-  }
-
-  async function signIn(email, password) {
-    const res = await fetch(`${url}/auth/v1/token?grant_type=password`, {
-      method: 'POST', headers: { 'apikey': anonKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error_description || data.msg || 'Sign in failed');
-    session = { access_token: data.access_token, refresh_token: data.refresh_token, user: data.user };
-    await DB.set('supabase_session', session);
-    return session;
-  }
-
-  async function signUp(email, password) {
-    const res = await fetch(`${url}/auth/v1/signup`, {
-      method: 'POST', headers: { 'apikey': anonKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error_description || data.msg || 'Sign up failed');
-    if (data.access_token) {
-      session = { access_token: data.access_token, refresh_token: data.refresh_token, user: data.user };
-      await DB.set('supabase_session', session);
-    }
-    return data;
-  }
-
-  async function sendMagicLink(email) {
-    const res = await fetch(`${url}/auth/v1/otp`, {
-      method: 'POST', headers: { 'apikey': anonKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, create_user: true })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error_description || data.msg || 'Could not send magic link');
-    return true;
-  }
-
-  async function signOut() { session = null; await DB.set('supabase_session', null); }
-
-  function dataUrlToBlob(dataUrl) {
-    const [meta, b64] = dataUrl.split(',');
-    const mime = (meta.match(/:(.*?);/) || [])[1] || 'image/jpeg';
-    const bin = atob(b64);
-    const arr = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    return new Blob([arr], { type: mime });
   }
 
   async function uploadPhotoIfNeeded(item) {
     if (!isSignedIn() || !item.image || !item.image.startsWith('data:')) return item;
-    const path = `${session.user.id}/${item.id}.jpg`;
-    const res = await fetch(`${url}/storage/v1/object/wardrobe-photos/${path}`, {
+    const res = await fetch('/api/upload', {
       method: 'POST',
-      headers: headers({ 'Content-Type': 'image/jpeg', 'x-upsert': 'true' }),
-      body: dataUrlToBlob(item.image)
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: item.id, dataUrl: item.image })
     });
     if (res.ok) {
-      return { ...item, image: `${url}/storage/v1/object/public/wardrobe-photos/${path}`, storagePath: path };
+      const data = await res.json();
+      return { ...item, image: data.url, storagePath: data.storagePath };
     }
     return item;
   }
 
-  async function upsertItems(items) {
-    if (!isSignedIn() || !items.length) return;
-    const rows = items.filter(i => !i.isDemo).map(i => ({
-      id: i.id, user_id: session.user.id, name: i.name, category: i.category,
-      silhouette: i.silhouette || null, color: i.color, warmth: i.warmth || 'mid',
-      formality: i.formality || 2, rain_safe: !!i.rainSafe,
-      image_url: i.image || null, storage_path: i.storagePath || null, is_demo: false
-    }));
-    if (!rows.length) return;
-    await fetch(`${url}/rest/v1/wardrobe_items`, {
+  async function postSync(payload) {
+    if (!isSignedIn()) return;
+    await fetch('/api/sync', {
       method: 'POST',
-      headers: headers({ 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' }),
-      body: JSON.stringify(rows)
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
     });
+  }
+
+  async function upsertItems(items) {
+    const clean = (items || []).filter(i => !i.isDemo);
+    if (!clean.length) return;
+    await postSync({ action: 'upsertItems', items: clean });
   }
 
   async function deleteItem(item) {
-    if (!isSignedIn() || item.isDemo) return;
-    await fetch(`${url}/rest/v1/wardrobe_items?id=eq.${encodeURIComponent(item.id)}`, { method: 'DELETE', headers: headers() });
-    if (item.storagePath) {
-      await fetch(`${url}/storage/v1/object/wardrobe-photos/${item.storagePath}`, { method: 'DELETE', headers: headers() });
-    }
+    if (!item || item.isDemo) return;
+    await postSync({ action: 'deleteItem', id: item.id, storagePath: item.storagePath || null });
   }
 
   async function upsertSavedLook(look) {
-    if (!isSignedIn()) return;
-    await fetch(`${url}/rest/v1/saved_looks`, {
-      method: 'POST',
-      headers: headers({ 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' }),
-      body: JSON.stringify([{
-        id: look.id, user_id: session.user.id, title: look.title, occasion: look.occasion,
-        weather_label: look.weatherLabel || '', note: look.note || '', item_ids: look.itemIds || []
-      }])
-    });
+    if (!look) return;
+    await postSync({ action: 'upsertLook', look });
   }
 
   async function deleteSavedLook(id) {
-    if (!isSignedIn()) return;
-    await fetch(`${url}/rest/v1/saved_looks?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', headers: headers() });
+    if (!id) return;
+    await postSync({ action: 'deleteLook', id });
   }
 
   async function upsertWearLog(entry) {
-    if (!isSignedIn()) return;
-    await fetch(`${url}/rest/v1/wear_logs`, {
-      method: 'POST',
-      headers: headers({ 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' }),
-      body: JSON.stringify([{
-        id: entry.id, user_id: session.user.id, title: entry.title, occasion: entry.occasion,
-        item_ids: entry.itemIds || [], worn_at: new Date(entry.ts).toISOString()
-      }])
-    });
+    if (!entry) return;
+    await postSync({ action: 'upsertWearLog', entry });
   }
 
   async function pullAll() {
     if (!isSignedIn()) return null;
-    const [itemsRes, looksRes, logsRes] = await Promise.all([
-      fetch(`${url}/rest/v1/wardrobe_items?select=*&order=created_at.desc`, { headers: headers() }),
-      fetch(`${url}/rest/v1/saved_looks?select=*&order=created_at.desc`, { headers: headers() }),
-      fetch(`${url}/rest/v1/wear_logs?select=*&order=worn_at.desc&limit=30`, { headers: headers() })
-    ]);
-    if (!itemsRes.ok) throw new Error('Sync failed — check credentials');
+    const res = await fetch('/api/sync', { cache: 'no-store' });
+    if (!res.ok) throw new Error('Cloud sync failed');
+    const data = await res.json();
     return {
-      cloudItems: (await itemsRes.json()).map(r => ({
-        id: r.id, name: r.name, category: r.category, silhouette: r.silhouette,
-        color: r.color, warmth: r.warmth, formality: r.formality, rainSafe: r.rain_safe,
-        image: r.image_url, storagePath: r.storage_path, isDemo: r.is_demo
-      })),
-      cloudLooks: looksRes.ok ? (await looksRes.json()).map(r => ({
-        id: r.id, title: r.title, occasion: r.occasion, weatherLabel: r.weather_label,
-        note: r.note, itemIds: r.item_ids || [], ts: new Date(r.created_at).getTime()
-      })) : [],
-      cloudLogs: logsRes.ok ? (await logsRes.json()).map(r => ({
-        id: r.id, title: r.title, occasion: r.occasion, itemIds: r.item_ids || [],
-        ts: new Date(r.worn_at).getTime()
-      })) : []
+      cloudItems: data.wardrobeItems || [],
+      cloudLooks: data.savedLooks || [],
+      cloudLogs: data.wearLogs || []
     };
   }
 
   return {
-    loadConfig, saveConfig, isConfigured, isSignedIn, getConfig,
-    signIn, signUp, sendMagicLink, signOut,
+    loadConfig, isConfigured, isSignedIn, getConfig,
     uploadPhotoIfNeeded, upsertItems, deleteItem,
     upsertSavedLook, deleteSavedLook, upsertWearLog, pullAll
   };
@@ -1451,22 +1337,19 @@ function openEditItemSheet(itemId) {
 
 function renderSyncSheet() {
   const cfg = SUPA.getConfig();
-  document.getElementById('sbUrlInput').value = cfg.url || '';
-  document.getElementById('sbKeyInput').value = cfg.anonKey || '';
   const signedIn = SUPA.isSignedIn();
-  document.getElementById('syncAuthSection').style.display = signedIn ? 'none' : 'block';
-  document.getElementById('syncSignedInSection').style.display = signedIn ? 'block' : 'none';
+  const realCount = state.items.filter(i => !i.isDemo).length;
   document.getElementById('syncStatusBox').innerHTML = signedIn
-    ? `<strong style="color:var(--sage);">● Connected as ${escapeHtml(cfg.user.email)}</strong><br/><span style="color:var(--ink-muted);font-size:12px;">Your wardrobe syncs automatically between your Pixel 10 Pro and iPad.</span>`
-    : `Connect <strong>Supabase</strong> to keep your wardrobe photos, saved looks, and wear ledger in sync across your <strong>Pixel 10 Pro</strong> and <strong>iPad</strong>.`;
+    ? `<strong style="color:var(--sage);">● Connected · Vercel Blob (${escapeHtml(cfg.user.email)})</strong><br/><span style="color:var(--ink-muted);font-size:12px;">${realCount} wardrobe pieces synced automatically between your Pixel 10 Pro and iPad.</span>`
+    : `<strong style="color:var(--ink-muted);">● Offline / Local Mode</strong><br/><span style="color:var(--ink-muted);font-size:12px;">Changes are stored locally on this device until connected to Vercel Blob.</span>`;
 }
 
 async function syncFromCloud() {
   if (!SUPA.isSignedIn()) return;
   try {
-    const localReal = state.items.filter(i => !i.isDemo);
-    for (let i = 0; i < localReal.length; i++) localReal[i] = await SUPA.uploadPhotoIfNeeded(localReal[i]);
-    if (localReal.length) await SUPA.upsertItems(localReal);
+    const localUnsynced = state.items.filter(i => !i.isDemo && i.image && i.image.startsWith('data:'));
+    for (let i = 0; i < localUnsynced.length; i++) localUnsynced[i] = await SUPA.uploadPhotoIfNeeded(localUnsynced[i]);
+    if (localUnsynced.length) await SUPA.upsertItems(localUnsynced);
 
     const pulled = await SUPA.pullAll();
     if (pulled) {
@@ -1474,8 +1357,8 @@ async function syncFromCloud() {
       if (pulled.cloudLooks.length) { state.savedLooks = pulled.cloudLooks; await DB.set('savedLooks', state.savedLooks); }
       if (pulled.cloudLogs.length) { state.wearLog = pulled.cloudLogs; await DB.set('wearLog', state.wearLog); }
       generateAllThreeLooks(false);
-      renderMasthead(); renderToday(); renderCloset(); renderSaved();
-      showToast('Synced with Supabase');
+      renderMasthead(); renderToday(); renderCloset(); renderSaved(); renderSyncSheet();
+      showToast(`Synced ${pulled.cloudItems.length} pieces`);
     }
   } catch (err) {
     showToast(err.message || 'Sync error');
@@ -1595,39 +1478,7 @@ function wireEvents() {
   const syncSheet = document.getElementById('syncSheetBackdrop');
   document.getElementById('syncPillBtn').addEventListener('click', () => { renderSyncSheet(); syncSheet.classList.add('open'); });
   document.getElementById('closeSyncSheet').addEventListener('click', () => syncSheet.classList.remove('open'));
-
-  const saveSbInputs = async () => {
-    await SUPA.saveConfig(document.getElementById('sbUrlInput').value, document.getElementById('sbKeyInput').value);
-    if (!SUPA.isConfigured()) throw new Error('Enter Supabase URL & Anon Key first');
-  };
-
-  document.getElementById('sbSignInBtn').addEventListener('click', async () => {
-    try {
-      await saveSbInputs();
-      await SUPA.signIn(document.getElementById('sbEmailInput').value.trim(), document.getElementById('sbPassInput').value);
-      renderMasthead(); renderSyncSheet(); await syncFromCloud();
-    } catch (err) { showToast(err.message); }
-  });
-  document.getElementById('sbSignUpBtn').addEventListener('click', async () => {
-    try {
-      await saveSbInputs();
-      const data = await SUPA.signUp(document.getElementById('sbEmailInput').value.trim(), document.getElementById('sbPassInput').value);
-      renderMasthead(); renderSyncSheet();
-      showToast(data.access_token ? 'Account created & synced' : 'Check email to confirm');
-      if (data.access_token) await syncFromCloud();
-    } catch (err) { showToast(err.message); }
-  });
-  document.getElementById('sbMagicLinkBtn').addEventListener('click', async () => {
-    try {
-      await saveSbInputs();
-      await SUPA.sendMagicLink(document.getElementById('sbEmailInput').value.trim());
-      showToast('Magic link sent to your email');
-    } catch (err) { showToast(err.message); }
-  });
   document.getElementById('sbSyncNowBtn').addEventListener('click', syncFromCloud);
-  document.getElementById('sbSignOutBtn').addEventListener('click', async () => {
-    await SUPA.signOut(); renderMasthead(); renderSyncSheet(); showToast('Signed out');
-  });
 
   // Weather sheet
   const weatherSheet = document.getElementById('weatherSheetBackdrop');

@@ -1,7 +1,8 @@
 export default function handler(req, res) {
-  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.setHeader('Cache-Control', 'no-store');
   res.status(200).json({
-    supabaseUrl: process.env.SUPABASE_URL || '',
-    supabaseAnonKey: process.env.SUPABASE_ANON_KEY || ''
+    provider: 'vercel-blob',
+    configured: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
+    owner: process.env.ATELIER_OWNER_EMAIL || 'jordan12522@gmail.com'
   });
 }

@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="ATELIER" />
-  <meta name="description" content="GQ-inspired daily menswear OOTD stylist and capsule wardrobe for Pixel and iPad, synced with Supabase." />
+  <meta name="description" content="GQ-inspired daily menswear OOTD stylist and capsule wardrobe for Pixel and iPad, synced with Vercel Blob." />
   <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -30,7 +30,7 @@
             <span class="weather-cond-short" id="weatherCondShort">· Cloudy</span>
             <span class="manual-flag" id="manualFlagDot" style="display:none;" title="Manual forecast"></span>
           </button>
-          <button class="telemetry-btn" id="syncPillBtn" aria-label="Refresh and Supabase Sync" title="Refresh / Cloud Sync">
+          <button class="telemetry-btn" id="syncPillBtn" aria-label="Cloud Sync Status" title="Cloud Sync">
             <span class="sync-dot" id="syncDot"></span>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
             <span id="syncPillLabel">Refresh</span>
@@ -154,42 +154,16 @@
   <input type="file" id="photoFileInput" accept="image/*" multiple style="display:none;" />
   <input type="file" id="jsonFileInput" accept="application/json,.json" style="display:none;" />
 
-  <!-- Supabase Sync Sheet -->
+  <!-- Cloud Sync Sheet -->
   <div class="sheet-backdrop" id="syncSheetBackdrop">
     <div class="sheet">
       <div class="sheet-head">
-        <h3 class="sheet-title">Supabase Cloud Sync</h3>
+        <h3 class="sheet-title">Cloud Sync</h3>
         <button class="close-btn" id="closeSyncSheet" aria-label="Close">✕</button>
       </div>
       <div class="sync-status-box" id="syncStatusBox"></div>
-      <div class="field-group">
-        <label class="field-label" for="sbUrlInput">Supabase Project URL</label>
-        <input type="url" class="text-input" id="sbUrlInput" placeholder="https://xxxx.supabase.co" />
-      </div>
-      <div class="field-group">
-        <label class="field-label" for="sbKeyInput">Supabase Anon Public Key</label>
-        <input type="password" class="text-input" id="sbKeyInput" placeholder="eyJhbGciOi..." />
-      </div>
-      <div id="syncAuthSection">
-        <div class="field-group">
-          <label class="field-label" for="sbEmailInput">Email</label>
-          <input type="email" class="text-input" id="sbEmailInput" placeholder="you@example.com" />
-        </div>
-        <div class="field-group">
-          <label class="field-label" for="sbPassInput">Password (blank for Magic Link)</label>
-          <input type="password" class="text-input" id="sbPassInput" placeholder="••••••••" />
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-primary" id="sbSignInBtn">Sign In</button>
-          <button class="btn btn-secondary" id="sbSignUpBtn">Register</button>
-          <button class="btn btn-outline" id="sbMagicLinkBtn" style="flex:1 1 100%;">Send Magic Link</button>
-        </div>
-      </div>
-      <div id="syncSignedInSection" style="display:none;">
-        <div style="display:flex;gap:8px;">
-          <button class="btn btn-primary" id="sbSyncNowBtn">Sync Now</button>
-          <button class="btn btn-danger" id="sbSignOutBtn">Sign Out</button>
-        </div>
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <button class="btn btn-primary" id="sbSyncNowBtn" style="flex:1;">Sync Now</button>
       </div>
     </div>
   </div>
