@@ -782,7 +782,7 @@ function renderMasthead() {
 
   const signedIn = SUPA.isSignedIn();
   document.getElementById('syncDot').classList.toggle('connected', signedIn);
-  document.getElementById('syncPillLabel').textContent = signedIn ? 'Synced' : 'Sync';
+  document.getElementById('syncPillLabel').textContent = signedIn ? 'Synced' : 'Refresh';
 }
 
 function isWeekendToday() {
