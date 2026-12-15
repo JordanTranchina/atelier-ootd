@@ -1398,7 +1398,7 @@ function openEditItemSheet(itemId) {
   const body = document.getElementById('editItemBody');
   body.innerHTML = `
     <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px;">
-      <div style="width:74px;height:82px;background:var(--studio);border:1px solid var(--rule);display:flex;align-items:center;justify-content:center;padding:6px;flex-shrink:0;">${renderItemVisual(item)}</div>
+      <div class="edit-item-thumb">${renderItemVisual(item)}</div>
       <div style="flex:1;">
         <label class="field-label">Garment Title</label>
         <input type="text" class="text-input" id="editNameInput" value="${escapeHtml(item.name)}" />
