@@ -118,8 +118,10 @@
       <!-- WORN -->
       <section class="view-section" id="view-worn">
         <div class="section-head">
-          <h2 class="section-title">Worn</h2>
+          <h2 class="section-title">Worn &amp; Utilization</h2>
         </div>
+        <div id="utilizationPanel"></div>
+        <div class="micro-heading" style="margin:18px 0 10px;">Recent Wear Log</div>
         <div class="saved-grid" id="wearLogList"></div>
       </section>
 
@@ -127,9 +129,18 @@
       <section class="view-section" id="view-additions">
         <div class="section-head">
           <h2 class="section-title">Next Additions</h2>
-          <span style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--ink-muted);">Ranked by Capsule Compatibility</span>
+          <div class="closet-head-actions">
+            <div class="view-mode-toggle" id="additionsModeToggle" role="group" aria-label="Next additions view">
+              <button class="view-mode-btn active" data-add-tab="recs">Gaps</button>
+              <button class="view-mode-btn" data-add-tab="wishlist">Wishlist <span id="wishlistTabCount" style="opacity:0.7;"></span></button>
+            </div>
+            <button class="btn btn-primary" style="flex:0;white-space:nowrap;padding:0 12px;min-height:44px;" id="openWishlistTestBtn">+ Test Buy</button>
+          </div>
         </div>
+        <div id="missingBasicsBanner"></div>
+        <div id="wardrobeHealthStrip"></div>
         <div class="gap-grid" id="additionsGrid"></div>
+        <div class="gap-grid" id="wishlistGrid" style="display:none;"></div>
       </section>
     </main>
 
@@ -161,6 +172,51 @@
   <!-- File Inputs -->
   <input type="file" id="photoFileInput" accept="image/*" multiple style="display:none;" />
   <input type="file" id="jsonFileInput" accept="application/json,.json" style="display:none;" />
+
+  <!-- Test Before You Buy (Wishlist Sandbox) Sheet -->
+  <div class="sheet-backdrop" id="wishlistSheetBackdrop">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3 class="sheet-title">Test Before You Buy</h3>
+        <button class="close-btn" id="closeWishlistSheet" aria-label="Close">✕</button>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px;">
+        <button type="button" class="edit-item-thumb" id="wishPhotoTrigger" title="Upload product screenshot" style="cursor:pointer;position:relative;flex-direction:column;gap:4px;">
+          <span id="wishPhotoPreview" style="font-size:11px;color:var(--ink-muted);text-align:center;line-height:1.2;">+ Photo</span>
+        </button>
+        <input type="file" id="wishPhotoInput" accept="image/*" style="display:none;" />
+        <div style="flex:1;min-width:0;">
+          <label class="field-label" for="wishNameInput">Prospective Item</label>
+          <input type="text" class="text-input" id="wishNameInput" placeholder="e.g. Olive Waxed Chore Jacket" />
+        </div>
+      </div>
+      <div class="field-group">
+        <span class="field-label">Category</span>
+        <div class="chip-row" id="wishCatChips">
+          <button type="button" class="tag-chip selected" data-val="layer">Outerwear</button>
+          <button type="button" class="tag-chip" data-val="top">Top</button>
+          <button type="button" class="tag-chip" data-val="bottom">Bottom</button>
+          <button type="button" class="tag-chip" data-val="shoes">Shoes</button>
+          <button type="button" class="tag-chip" data-val="accessory">Accessory</button>
+        </div>
+      </div>
+      <div class="field-group">
+        <span class="field-label">Weather &amp; Style</span>
+        <div class="chip-row" id="wishWarmthChips"></div>
+      </div>
+      <div class="field-group">
+        <span class="field-label">Color</span>
+        <div class="chip-row" id="wishColorChips"></div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="wishPriceInput">Price (optional, $)</label>
+        <input type="number" min="0" step="1" class="text-input" id="wishPriceInput" placeholder="e.g. 145" />
+      </div>
+      <div class="sheet-footer">
+        <button class="btn btn-primary" id="runWishlistTestBtn" style="flex:1;">Run 3-Outfit Test</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Calendar Sheet -->
   <div class="sheet-backdrop" id="calendarSheetBackdrop">

@@ -16,7 +16,9 @@ async function readState() {
     wardrobeItems: [],
     savedLooks: [],
     wearLogs: [],
-    dailyToggles: null
+    dailyToggles: null,
+    wishlist: [],
+    dismissedRecs: []
   };
 }
 
@@ -105,6 +107,23 @@ export default async function handler(req, res) {
         }
         case 'upsertCalendarUrl': {
           state.calendarUrl = (body.calendarUrl || '').trim();
+          await writeState(state);
+          return res.status(200).json({ ok: true });
+        }
+        case 'upsertWishlist': {
+          if (body.item && body.item.id) {
+            state.wishlist = mergeById(state.wishlist || [], [body.item]);
+            await writeState(state);
+          }
+          return res.status(200).json({ ok: true });
+        }
+        case 'deleteWishlist': {
+          state.wishlist = (state.wishlist || []).filter(w => w.id !== body.id);
+          await writeState(state);
+          return res.status(200).json({ ok: true });
+        }
+        case 'upsertDismissedRecs': {
+          state.dismissedRecs = Array.isArray(body.dismissedRecs) ? body.dismissedRecs : [];
           await writeState(state);
           return res.status(200).json({ ok: true });
         }
